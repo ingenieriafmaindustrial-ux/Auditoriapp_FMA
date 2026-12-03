@@ -37,7 +37,7 @@ export const AYUDA_ESTADOS = {
 export const NORMAS: Norma[] = ['ISO 9001', 'ISO 14001', 'ISO 45001'];
 export const NORMA_VERSION: Record<Norma, string> = {
   'ISO 9001': 'ISO 9001:2015',
-  'ISO 14001': 'ISO 14001:2026',
+  'ISO 14001': 'ISO 14001:2015', // edición vigente en FMA; cada auditoría puede elegir 2026 (domain/edicion.ts)
   'ISO 45001': 'ISO 45001:2018',
 };
 

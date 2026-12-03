@@ -11,6 +11,8 @@ export interface AuditoriaForm {
   objetivos: string;
   alcance: string;
   normas: Norma[];
+  /** Edición de ISO 14001 con que se audita. */
+  edicion14001: '2015' | '2026';
   auditorLiderId: string;
   equipoIds: string[];
   auditadosTexto: string;

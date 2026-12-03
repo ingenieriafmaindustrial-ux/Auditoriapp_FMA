@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { NORMA_VERSION } from '../../lib/constants';
 import { fmtFecha, fmtFechaHora } from '../../lib/dates';
 import type { InformeSnapshot, RevisionDoc } from '../../types';
-import { firmaDe } from '../../lib/firmas';
+import { firmaDe, ordenEquipo } from '../../lib/firmas';
+import { EDICION_14001_DEFECTO, versionNorma } from '../../domain/edicion';
 
 export const ETIQUETA_REVISION: Record<RevisionDoc['tipo'], string> = {
   envio: 'Enviada a revisión',
@@ -39,7 +39,7 @@ export function VistaInforme({ s }: { s: InformeSnapshot }) {
               ['Sucursal', s.sucursal],
               ['Objetivos', s.objetivos],
               ['Alcance', s.alcance],
-              ['Normas de referencia', s.normas.map((n) => NORMA_VERSION[n]).join(' · ')],
+              ['Normas de referencia', s.normas.map((n) => versionNorma(n, s.edicion14001 ?? EDICION_14001_DEFECTO)).join(' · ')],
               ['Auditor líder', s.auditorLider],
               ['Equipo auditor', s.equipo.join(', ') || '—'],
               ['Área auditada', s.area],
@@ -131,11 +131,11 @@ export function VistaInforme({ s }: { s: InformeSnapshot }) {
       <Seccion titulo="APROBACIÓN DEL DOCUMENTO">
         <div className="grid gap-3 sm:grid-cols-3">
           {(['auditor_lider', 'equipo', 'jefe_area'] as const).map((rol) => {
-            const aps = s.aprobaciones.filter((x) => x.rol === rol);
+            const aps = s.aprobaciones.filter((x) => x.rol === rol).sort((x, y) => (rol === 'equipo' ? ordenEquipo(s.equipo, x.nombre) - ordenEquipo(s.equipo, y.nombre) : 0));
             return (
               <div key={rol} className="rounded border border-zinc-300 p-3 text-center">
                 <p className="text-xs font-bold uppercase">{{ auditor_lider: 'Auditor líder', equipo: 'Equipo auditor', jefe_area: 'Jefe / encargado de área' }[rol]}</p>
-                {aps.length ? aps.map((x) => { const f = rol === 'auditor_lider' ? firmaDe(x.nombre) : null; return <div key={x.nombre} className="mt-1">{f && <img src={f.dataUrl} alt={`Firma de ${x.nombre}`} className="mx-auto h-12 w-auto" />}<p className="text-emerald-700">✓ {x.nombre}<br /><span className="text-xs text-zinc-500">{fmtFechaHora(x.fecha)}</span></p></div>; }) : <p className="mt-1 text-xs text-zinc-400">Pendiente</p>}
+                {aps.length ? aps.map((x) => { const f = rol !== 'jefe_area' ? firmaDe(x.nombre) : null; return <div key={x.nombre} className="mt-1">{f && <img src={f.dataUrl} alt={`Firma de ${x.nombre}`} className="mx-auto h-12 w-auto" />}<p className="text-emerald-700">✓ {x.nombre}<br /><span className="text-xs text-zinc-500">{fmtFechaHora(x.fecha)}</span></p></div>; }) : <p className="mt-1 text-xs text-zinc-400">Pendiente</p>}
               </div>
             );
           })}

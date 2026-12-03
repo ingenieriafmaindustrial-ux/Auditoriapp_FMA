@@ -3,6 +3,7 @@ import { ahoraISO } from '../lib/dates';
 import { ultimaVerificacion } from './hallazgoReglas';
 import { vincularPlan } from './plan';
 import type { Area, Auditor, Auditoria, Evidencia, Hallazgo, InformeSnapshot, Requisito, Sucursal } from '../types';
+import { edicionDe, normaConEdicion } from './edicion';
 
 export function construirSnapshot(
   a: Auditoria,
@@ -20,6 +21,7 @@ export function construirSnapshot(
     objetivos: a.objetivos,
     alcance: a.alcance,
     normas: a.normas,
+    edicion14001: edicionDe(a),
     auditorLider: m.auditores[a.auditorLiderId]?.nombre ?? '',
     equipo: a.equipoIds.map((id) => m.auditores[id]?.nombre).filter((x): x is string => Boolean(x)),
     area: m.areas[a.areaId]?.nombre ?? '',
@@ -33,7 +35,7 @@ export function construirSnapshot(
       return {
         correlativo: h.correlativo,
         tipo: h.tipo,
-        requisitos: h.requisitoIds.map((id) => m.requisitos[id]).filter(Boolean).map((r) => `${r.norma} ${r.clausula}`),
+        requisitos: h.requisitoIds.map((id) => m.requisitos[id]).filter(Boolean).map((r) => `${normaConEdicion(r)} ${r.clausula}`),
         descripcion: h.descripcion,
         correccion: h.correccion,
         causaRaiz: h.analisisCausa?.causaRaiz ?? '',

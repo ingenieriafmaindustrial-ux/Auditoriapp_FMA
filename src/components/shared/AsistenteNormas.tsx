@@ -8,6 +8,7 @@ import { cn } from '../../lib/utils';
 import { useAprendizaje } from '../../services/aprendizaje';
 import type { Analisis, ClausulaSugerida, Confianza, Motor } from '../../domain/asistente/motor';
 import type { Auditoria, Norma, TipoHallazgo } from '../../types';
+import { clausulaEnEdicion, edicionDe, requisitoEnEdicion } from '../../domain/edicion';
 
 /**
  * Ícono del asistente: orbe de vidrio azul noche con destello dorado (marca FMA),
@@ -139,10 +140,20 @@ export function AsistenteNormas({ texto, auditoria, hallazgoId, requisitoIds, ti
   const [anterior, setAnterior] = useState<string | null>(null);
 
   const idPorClausula = useMemo(() => {
+    // El asistente sugiere con numeración 2026; se traduce a la cláusula equivalente de la edición de la auditoría
+    const ed = edicionDe(auditoria);
+    const enEd = new Map<string, string>();
+    requisitos.filter((r) => r.activo && requisitoEnEdicion(r, ed)).forEach((r) => enEd.set(`${r.norma}|${r.clausula}`, r.id));
     const m = new Map<string, string>();
-    requisitos.filter((r) => r.activo).forEach((r) => m.set(`${r.norma}|${r.clausula}`, r.id));
+    const claves = new Set([...enEd.keys(), ...requisitos.map((r) => `${r.norma}|${r.clausula}`)]);
+    claves.forEach((k) => {
+      const [norma, cl] = k.split('|');
+      const eq = clausulaEnEdicion(norma, cl, ed);
+      const id = eq ? enEd.get(`${norma}|${eq}`) : undefined;
+      if (id) m.set(k, id);
+    });
     return m;
-  }, [requisitos]);
+  }, [requisitos, auditoria]);
 
   const area = mapa.areas[auditoria.areaId]?.nombre ?? '';
   const sucursal = mapa.sucursales[auditoria.sucursalId]?.nombre ?? '';
@@ -160,9 +171,10 @@ export function AsistenteNormas({ texto, auditoria, hallazgoId, requisitoIds, ti
   const propuesta = useMemo(() => {
     if (!a || diferido.trim().length < 25) return null;
     const elegidas = requisitoIds.map((id) => mapa.requisitos[id]).filter(Boolean).map((r) => ({ norma: r.norma, clausula: r.clausula, titulo: r.titulo }));
-    const clausulas = elegidas.length ? elegidas : a.clausulas.filter((c) => c.confianza !== 'baja').slice(0, 2);
-    return proponerRedaccion({ texto: diferido, tipo: tipoActual, area, clausulas, referenciasInternas: a.tipos[0]?.tipo.referencias ?? [] });
-  }, [a, diferido, requisitoIds, mapa.requisitos, tipoActual, area]);
+    const sugeridasEd = a.clausulas.filter((c) => c.confianza !== 'baja').map((c) => mapa.requisitos[idPorClausula.get(c.clave) ?? '']).filter(Boolean).map((r) => ({ norma: r.norma, clausula: r.clausula, titulo: r.titulo }));
+    const clausulas = elegidas.length ? elegidas : sugeridasEd.slice(0, 2);
+    return proponerRedaccion({ texto: diferido, tipo: tipoActual, area, clausulas, referenciasInternas: a.tipos[0]?.tipo.referencias ?? [], edicion14001: edicionDe(auditoria) });
+  }, [a, diferido, requisitoIds, mapa.requisitos, tipoActual, area, idPorClausula, auditoria]);
 
   const hayAlgo = !!a && (a.clausulas.length > 0 || !!a.clasificacion || a.similares.length > 0 || !!propuesta);
   const memoria = motor ? motor.memoria.historial + motor.memoria.aprendidos : 0;
@@ -191,12 +203,19 @@ export function AsistenteNormas({ texto, auditoria, hallazgoId, requisitoIds, ti
       </div>
     );
 
-  const agregables = a!.clausulas.filter((c) => c.confianza !== 'baja').map((c) => idPorClausula.get(c.clave)).filter((id): id is string => !!id && !requisitoIds.includes(id));
+  // En una NC se agrega como máximo una cláusula por norma (la de mayor confianza), respetando las ya elegidas
+  const unaPorNorma = (ids: string[]) => {
+    if (tipoActual !== 'NC') return ids;
+    const usadas = new Set(requisitoIds.map((id) => mapa.requisitos[id]?.norma));
+    return ids.filter((id) => { const n = mapa.requisitos[id]?.norma; if (!n || usadas.has(n)) return false; usadas.add(n); return true; });
+  };
+  const agregables = unaPorNorma([...new Set(a!.clausulas.filter((c) => c.confianza !== 'baja').map((c) => idPorClausula.get(c.clave)).filter((id): id is string => !!id && !requisitoIds.includes(id)))]);
   const tipoRef = a!.tipos[0]?.tipo;
   const reinAgregables = a!.clausulas
     .filter((c) => c.motivos.some((m) => m.startsWith('Reincidencia')))
     .map((c) => idPorClausula.get(c.clave))
     .filter((id): id is string => !!id && !requisitoIds.includes(id));
+  const reinAgregablesNC = unaPorNorma([...new Set(reinAgregables)]);
 
   return (
     <section className="asis-card" aria-live="polite" aria-label="Análisis del asistente de auditoría">
@@ -252,9 +271,9 @@ export function AsistenteNormas({ texto, auditoria, hallazgoId, requisitoIds, ti
             <p className="mt-1">Si vuelve a ocurrir, la acción anterior no fue eficaz: corresponde levantarlo como <b>No conformidad</b> e incluir la cláusula <b>10.2</b>. Ya agregué esas cláusulas a la lista de requisitos.</p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {tipoActual !== 'NC' && <button type="button" className="asis-accion" onClick={() => onTipo('NC')}>Marcar como NC</button>}
-              {reinAgregables.length > 0 && (
-                <button type="button" className="asis-accion asis-accion--primaria" onClick={() => onAgregar([...requisitoIds, ...reinAgregables])}>
-                  <Plus className="h-3.5 w-3.5" /> Agregar cláusulas de la reincidencia ({reinAgregables.length})
+              {reinAgregablesNC.length > 0 && (
+                <button type="button" className="asis-accion asis-accion--primaria" onClick={() => onAgregar([...requisitoIds, ...reinAgregablesNC])}>
+                  <Plus className="h-3.5 w-3.5" /> Agregar cláusulas de la reincidencia ({reinAgregablesNC.length})
                 </button>
               )}
             </div>
@@ -276,6 +295,7 @@ export function AsistenteNormas({ texto, auditoria, hallazgoId, requisitoIds, ti
             {a!.clausulas.map((c, idx) => {
               const id = idPorClausula.get(c.clave);
               const puesto = !!id && requisitoIds.includes(id);
+              const req = id ? mapa.requisitos[id] : null; // cláusula en la edición de la auditoría
               return (
                 <li key={c.clave} className={cn('asis-item', idx === 0 && 'asis-item--top')}>
                   <div className="flex items-center gap-2">
@@ -287,9 +307,9 @@ export function AsistenteNormas({ texto, auditoria, hallazgoId, requisitoIds, ti
                       title={id ? (puesto ? 'Quitar del hallazgo' : 'Agregar al hallazgo') : 'Cláusula no cargada en el catálogo'}
                     >
                       {puesto ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
-                      <b>{c.norma}</b> {c.clausula}
+                      <b>{c.norma}</b> {req?.clausula ?? c.clausula}
                     </button>
-                    <span className="min-w-0 flex-1 truncate text-xs font-semibold text-zinc-800" title={c.titulo}>{c.titulo}</span>
+                    <span className="min-w-0 flex-1 truncate text-xs font-semibold text-zinc-800" title={req?.titulo ?? c.titulo}>{req?.titulo ?? c.titulo}</span>
                     <Medidor c={c.confianza} />
                   </div>
                   <BarraSenal c={c} lider={idx === 0 && a!.clausulas.length > 1} />

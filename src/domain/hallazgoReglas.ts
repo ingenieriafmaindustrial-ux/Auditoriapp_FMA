@@ -46,6 +46,13 @@ export function semaforoPlazo(h: ConPlazo): SemaforoPlazo {
   return 'ok';
 }
 
+/** Normas con más de una cláusula elegida (regla FMA: una NC lleva una sola cláusula por norma). */
+export function normasRepetidas(requisitoIds: string[], req: Record<string, { norma: string }>): string[] {
+  const n = new Map<string, number>();
+  requisitoIds.forEach((id) => { const x = req[id]?.norma; if (x) n.set(x, (n.get(x) ?? 0) + 1); });
+  return [...n].filter(([, c]) => c > 1).map(([k]) => k);
+}
+
 /** RN-03: datos mínimos del hallazgo. */
 export function validarHallazgoBase(h: {
   tipo: 'NC' | 'OM';
@@ -54,9 +61,13 @@ export function validarHallazgoBase(h: {
   nivel: string;
   fechaDeteccion: string;
   fechaLimite: string | null;
-}): string[] {
+}, req?: Record<string, { norma: string }>): string[] {
   const e: string[] = [];
   if (h.tipo === 'NC' && !h.requisitoIds.length) e.push('Una No Conformidad debe indicar al menos un requisito de norma.');
+  if (h.tipo === 'NC' && req) {
+    const rep = normasRepetidas(h.requisitoIds, req);
+    if (rep.length) e.push(`Una No Conformidad no puede tener más de una cláusula de la misma norma (${rep.join(', ')}). Sí puede citar normas distintas.`);
+  }
   if (h.descripcion.trim().length < 10) e.push('La descripción debe tener al menos 10 caracteres.');
   if (MARCA_PENDIENTE.test(h.descripcion)) e.push('Completa los campos entre [corchetes] de la redacción propuesta antes de guardar.');
   if (!h.nivel) e.push('Debe indicar el nivel.');

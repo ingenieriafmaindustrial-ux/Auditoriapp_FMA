@@ -4,6 +4,7 @@
 
 import { exigenciaClausula } from '../../data/resumenClausulas';
 import type { Norma } from '../../types';
+import { anioNorma, type Edicion14001 } from '../edicion';
 
 export interface FaltanteRedaccion {
   clave: 'requisito' | 'evidencia' | 'lugar' | 'efecto' | 'recomendacion';
@@ -19,7 +20,7 @@ export interface PropuestaRedaccion {
 
 export const MARCA_PENDIENTE = /\[(indicar|describir|propuesta|completar|precisar)[^\]]*\]/i;
 
-const ANIO_NORMA: Record<string, string> = { 'ISO 9001': '2015', 'ISO 14001': '2026', 'ISO 45001': '2018' };
+
 
 /** Correcciones de escritura frecuentes en terreno (tildes y palabras separadas). */
 type Reemplazo = string | ((m: string, ...g: string[]) => string);
@@ -125,6 +126,8 @@ export function proponerRedaccion(p: {
   area: string;
   clausulas: { norma: string; clausula: string; titulo: string }[];
   referenciasInternas: string[];
+  /** Edición ISO 14001 de la auditoría (2015 por defecto). */
+  edicion14001?: Edicion14001;
 }): PropuestaRedaccion {
   const original = p.texto.trim();
   const yaEstructurado = /^(no conformidad|oportunidad de mejora)\s*[–-]/i.test(original) || /\bcriterio\s*:/i.test(original);
@@ -140,7 +143,7 @@ export function proponerRedaccion(p: {
   const cl = p.clausulas.slice(0, 3);
   const titulo = cl[0]?.titulo ?? (p.tipo === 'NC' ? 'Incumplimiento detectado' : 'Mejora del proceso');
   const criterio = [
-    ...cl.map((c) => `${c.norma}:${ANIO_NORMA[c.norma] ?? ''}, cláusula ${c.clausula} (${c.titulo})`),
+    ...cl.map((c) => `${c.norma}:${anioNorma(c.norma, p.edicion14001)}, cláusula ${c.clausula} (${c.titulo})`),
     ...p.referenciasInternas.filter((r) => /^(PGI|ISGI)/i.test(r)).slice(0, 2).map((r) => `Procedimiento interno ${r}`),
   ];
   const lineas: string[] = [];

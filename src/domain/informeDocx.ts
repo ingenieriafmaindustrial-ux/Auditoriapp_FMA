@@ -22,6 +22,7 @@ import {
 } from 'docx';
 import type { InformeSnapshot } from '../types';
 import { firmaBytes, firmaDe } from '../lib/firmas';
+import { EDICION_14001_DEFECTO, versionNorma } from './edicion';
 
 export interface ImagenInforme {
   data: Uint8Array;
@@ -35,7 +36,7 @@ const GRIS = 'D9D9D9';
 const borde = { style: BorderStyle.SINGLE, size: 4, color: '808080' };
 const bordes = { top: borde, bottom: borde, left: borde, right: borde };
 const ESTADO: Record<string, string> = { no_tratada: 'No tratada', en_seguimiento: 'En seguimiento', tratada: 'Tratada' };
-const NORMA_TXT: Record<string, string> = { 'ISO 9001': 'ISO 9001:2015', 'ISO 14001': 'ISO 14001:2026', 'ISO 45001': 'ISO 45001:2018' };
+const NORMA_TXT: Record<string, string> = { 'ISO 9001': 'ISO 9001:2015', 'ISO 14001': 'ISO 14001:2015', 'ISO 45001': 'ISO 45001:2018' };
 
 const REV: Record<string, string> = { envio: 'Enviada a revisión', observacion: 'Devuelta con observaciones', aprobacion: 'Aprobada', emision: 'Aprobada y emitida', reapertura: 'Reabierta' };
 
@@ -58,6 +59,18 @@ function imagenFirma(nombre: string | null | undefined, alto: number): ImageRun 
 function celdaLider(nombre: string, firma: ImageRun | null): string | Paragraph[] {
   if (!firma) return nombre;
   return [new Paragraph({ children: [new TextRun({ text: nombre, font: FONT })] }), new Paragraph({ spacing: { before: 40 }, children: [firma] })];
+}
+
+const normNombre = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/** Integrantes del equipo con su firma debajo (portada). La firma solo aparece si esa persona dio su V°B° en la app. */
+function celdaEquipo(miembros: { nombre: string; firma: ImageRun | null }[]): string | Paragraph[] {
+  if (!miembros.length) return '—';
+  if (!miembros.some((m) => m.firma)) return miembros.map((m) => `- ${m.nombre}`).join('\n');
+  return miembros.flatMap((m) => [
+    new Paragraph({ spacing: { before: 40 }, children: [new TextRun({ text: `- ${m.nombre}`, font: FONT })] }),
+    ...(m.firma ? [new Paragraph({ spacing: { after: 60 }, indent: { left: 200 }, children: [m.firma] })] : []),
+  ]);
 }
 
 function celda(contenido: string | Paragraph[], ancho: number, o: { header?: boolean; bold?: boolean } = {}) {
@@ -127,14 +140,21 @@ export function construirDocumentoInforme(s: InformeSnapshot, logo: Uint8Array |
   // La firma del líder solo se estampa cuando el informe ya fue aprobado por él en la app.
   const apLider = s.aprobaciones.find((x) => x.rol === 'auditor_lider');
   const nombreLider = apLider?.nombre ?? s.auditorLider;
+  // Equipo en el orden de la auditoría; cada integrante firma con su propio V°B° (el líder ya firma arriba)
+  const apEquipo = s.aprobaciones.filter((x) => x.rol === 'equipo');
+  const equipo = s.equipo.map((nombre) => {
+    const esLider = normNombre(nombre) === normNombre(s.auditorLider);
+    const ap = esLider ? undefined : apEquipo.find((x) => normNombre(x.nombre) === normNombre(nombre));
+    return { nombre, esLider, ap };
+  });
   const meta: [string, string | Paragraph[]][] = [
     ['Auditoría Nº', s.codigo],
     ['Sucursal', s.sucursal],
     ['Objetivos de la Auditoría', s.objetivos],
     ['Alcance', s.alcance],
-    ['Normas de Referencia', s.normas.map((n) => NORMA_TXT[n] ?? n).join('\n')],
+    ['Normas de Referencia', s.normas.map((n) => versionNorma(n, s.edicion14001 ?? EDICION_14001_DEFECTO)).join('\n')],
     ['Auditor Líder', celdaLider(s.auditorLider, apLider ? imagenFirma(nombreLider, 42) : null)],
-    ['Equipo Auditor', s.equipo.length ? s.equipo.map((e) => `- ${e}`).join('\n') : '—'],
+    ['Equipo Auditor', celdaEquipo(equipo.map((m) => ({ nombre: m.nombre, firma: m.ap ? imagenFirma(m.ap.nombre, 36) : null })))],
     ['Área auditada', s.area],
     ['Fecha de Realización', fecha(s.fechaRealizacion)],
     ['N° de No Conformidades', String(s.totalNC)],
@@ -146,7 +166,6 @@ export function construirDocumentoInforme(s: InformeSnapshot, logo: Uint8Array |
     rows: meta.map(([k, v]) => new TableRow({ cantSplit: true, children: [celda(k, 2800, { header: true }), celda(v, 5704)] })),
   });
 
-  const apEquipo = s.aprobaciones.filter((x) => x.rol === 'equipo');
   const apJefe = s.aprobaciones.find((x) => x.rol === 'jefe_area');
   const firma = (titulo: string, nombre: string, fechaAp?: string, img?: ImageRun | null) => [
     img
@@ -165,7 +184,13 @@ export function construirDocumentoInforme(s: InformeSnapshot, logo: Uint8Array |
       new TableRow({
         children: [
           new TableCell({ borders: bordes, width: { size: 2835, type: WidthType.DXA }, children: firma('Auditor Líder', nombreLider, apLider?.fecha, apLider ? imagenFirma(nombreLider, 48) : null) }),
-          new TableCell({ borders: bordes, width: { size: 2835, type: WidthType.DXA }, children: firma('Equipo auditor', apEquipo.map((x) => x.nombre).join(', ') || s.equipo.join(', '), apEquipo[0]?.fecha) }),
+          new TableCell({
+            borders: bordes,
+            width: { size: 2835, type: WidthType.DXA },
+            children: equipo.filter((m) => !m.esLider).length
+              ? equipo.filter((m) => !m.esLider).flatMap((m) => firma('Equipo auditor', m.nombre, m.ap?.fecha, m.ap ? imagenFirma(m.ap.nombre, 40) : null))
+              : firma('Equipo auditor', '—'),
+          }),
           new TableCell({ borders: bordes, width: { size: 2834, type: WidthType.DXA }, children: firma('Jefe de área / Encargado de área', apJefe?.nombre ?? s.auditados, apJefe?.fecha) }),
         ],
       }),

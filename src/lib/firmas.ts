@@ -83,3 +83,10 @@ export async function procesarFirma(file: File): Promise<Firma> {
   if (dataUrl.length > 120_000) throw new Error('La firma quedó muy pesada. Usa una imagen más simple (solo el trazo, sin fondo ni sombras).');
   return { dataUrl, ancho, alto };
 }
+
+/** Posición de una persona en la lista del equipo auditor (para ordenar sus firmas como en la auditoría). */
+export function ordenEquipo(equipo: string[], nombre: string): number {
+  const n = normalizar(nombre);
+  const i = equipo.findIndex((e) => normalizar(e) === n);
+  return i < 0 ? equipo.length : i;
+}
