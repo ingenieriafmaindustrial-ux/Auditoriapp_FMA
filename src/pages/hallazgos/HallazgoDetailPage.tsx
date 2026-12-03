@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { Ban, Camera, CheckCheck, FileSearch, History, Pencil, RotateCcw, Wrench } from 'lucide-react';
+import { Ban, Camera, FileSearch, History, Pencil, RotateCcw, Wrench } from 'lucide-react';
 import { BotonVolver } from '../../components/shared/BotonVolver';
 import { Alerta, Badge, Button, EmptyState, Spinner } from '../../components/ui';
 import { EstadoHallazgoBadge, NivelBadge, PlazoBadge, TipoBadge } from '../../components/shared/Badges';
@@ -20,8 +20,7 @@ import { hallazgoDescripcionEditable, seguimientoEditable } from '../../domain/a
 import { esGestor, esLider } from '../../domain/permisos';
 import { anularHallazgo, reactivarSeguimiento } from '../../services/hallazgos';
 import { HallazgoFormModal } from './HallazgoFormModal';
-import TratamientoTab from './tabs/TratamientoTab';
-import EficaciaTab from './tabs/EficaciaTab';
+import TratamientoPasos from './tabs/TratamientoPasos';
 
 function Seccion({ n, titulo, icon, children }: { n: number; titulo: string; icon: ReactNode; children: ReactNode }) {
   return (
@@ -153,15 +152,11 @@ export default function HallazgoDetailPage() {
           </div>
         </Seccion>
 
-        <Seccion n={2} titulo={h.tipo === 'NC' ? 'Tratamiento del área' : 'Mejora propuesta por el área'} icon={<Wrench className={ic} />}>
-          <TratamientoTab h={h} editable={editSeg} />
+        <Seccion n={2} titulo={h.tipo === 'NC' ? 'Tratamiento del hallazgo' : 'Mejora propuesta por el área'} icon={<Wrench className={ic} />}>
+          <TratamientoPasos key={h.id} h={h} editable={editSeg} />
         </Seccion>
 
-        <Seccion n={3} titulo="Verificación de eficacia" icon={<CheckCheck className={ic} />}>
-          <EficaciaTab h={h} editable={editSeg} />
-        </Seccion>
-
-        <Seccion n={4} titulo={`Evidencias (${evidH.length})`} icon={<Camera className={ic} />}>
+        <Seccion n={3} titulo={`Evidencias (${evidH.length})`} icon={<Camera className={ic} />}>
           <EvidenciasPanel auditoria={a} evidencias={evidH} hallazgoId={h.id} editable={editSeg} />
         </Seccion>
 

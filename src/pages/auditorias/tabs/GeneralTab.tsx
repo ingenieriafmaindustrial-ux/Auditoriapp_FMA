@@ -5,7 +5,6 @@ import { MotivoModal } from '../../../components/shared/MotivoModal';
 import { useData } from '../../../context/DataContext';
 import { useUsuario } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import { NORMA_VERSION } from '../../../lib/constants';
 import { fmtFecha, fmtFechaHora } from '../../../lib/dates';
 import { errorMensaje } from '../../../lib/utils';
 import { transicionesDisponibles, validarEnvioRevision, type Transicion } from '../../../domain/auditoriaReglas';
@@ -13,6 +12,7 @@ import { esGestor } from '../../../domain/permisos';
 import { cambiarEstadoAuditoria, guardarAgenda } from '../../../services/auditorias';
 import { AuditoriaFormModal } from '../AuditoriaFormModal';
 import type { AgendaItem, Auditoria, ChecklistItem } from '../../../types';
+import { edicionDe, versionNorma } from '../../../domain/edicion';
 
 function Dato({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -98,7 +98,7 @@ export default function GeneralTab({ a, checklist }: { a: Auditoria; checklist: 
           <Dato label="Auditado (jefe/encargado)">{a.auditadosTexto}</Dato>
           <Dato label="Auditor líder">{mapa.auditores[a.auditorLiderId]?.nombre}</Dato>
           <Dato label="Equipo auditor">{a.equipoIds.map((id) => mapa.auditores[id]?.nombre).filter(Boolean).join(', ')}</Dato>
-          <Dato label="Normas">{a.normas.map((n) => NORMA_VERSION[n]).join(' · ')}</Dato>
+          <Dato label="Normas">{a.normas.map((n) => versionNorma(n, edicionDe(a))).join(' · ')}</Dato>
           <div className="sm:col-span-2 lg:col-span-3"><Dato label="Objetivos">{a.objetivos}</Dato></div>
           <div className="sm:col-span-2 lg:col-span-3"><Dato label="Alcance">{a.alcance}</Dato></div>
           {a.auditoriaAnteriorId && <Dato label="Auditoría anterior">{mapa.auditorias[a.auditoriaAnteriorId]?.codigo ?? '(sin acceso)'}</Dato>}

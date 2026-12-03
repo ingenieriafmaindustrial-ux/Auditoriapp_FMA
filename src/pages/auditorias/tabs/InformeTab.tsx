@@ -5,7 +5,6 @@ import { useData } from '../../../context/DataContext';
 import { useUsuario } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { useEvidencias, useInformes } from '../../../hooks/useAuditoriaData';
-import { NORMA_VERSION } from '../../../lib/constants';
 import { ahoraISO, fmtFecha, fmtFechaHora } from '../../../lib/dates';
 import { errorMensaje } from '../../../lib/utils';
 import { construirSnapshot } from '../../../domain/informe';
@@ -13,6 +12,8 @@ import { esGestor, puedeEmitirInforme } from '../../../domain/permisos';
 import { emitirInforme, guardarAprobaciones, guardarNotas } from '../../../services/auditorias';
 import { descargarInformeWord } from '../../../services/informeExport';
 import type { Aprobacion, Auditoria, InformeSnapshot } from '../../../types';
+import { EDICION_14001_DEFECTO, versionNorma } from '../../../domain/edicion';
+import { firmaDe, ordenEquipo } from '../../../lib/firmas';
 
 function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -41,7 +42,7 @@ function VistaInforme({ s }: { s: InformeSnapshot }) {
               ['Sucursal', s.sucursal],
               ['Objetivos', s.objetivos],
               ['Alcance', s.alcance],
-              ['Normas de referencia', s.normas.map((n) => NORMA_VERSION[n]).join(' · ')],
+              ['Normas de referencia', s.normas.map((n) => versionNorma(n, s.edicion14001 ?? EDICION_14001_DEFECTO)).join(' · ')],
               ['Auditor líder', s.auditorLider],
               ['Equipo auditor', s.equipo.join(', ') || '—'],
               ['Área auditada', s.area],
@@ -110,11 +111,11 @@ function VistaInforme({ s }: { s: InformeSnapshot }) {
       <Seccion titulo="APROBACIÓN DEL DOCUMENTO">
         <div className="grid gap-3 sm:grid-cols-3">
           {(['auditor_lider', 'equipo', 'jefe_area'] as const).map((rol) => {
-            const aps = s.aprobaciones.filter((x) => x.rol === rol);
+            const aps = s.aprobaciones.filter((x) => x.rol === rol).sort((x, y) => (rol === 'equipo' ? ordenEquipo(s.equipo, x.nombre) - ordenEquipo(s.equipo, y.nombre) : 0));
             return (
               <div key={rol} className="rounded border border-zinc-300 p-3 text-center">
                 <p className="text-xs font-bold uppercase">{{ auditor_lider: 'Auditor líder', equipo: 'Equipo auditor', jefe_area: 'Jefe / encargado de área' }[rol]}</p>
-                {aps.length ? aps.map((x) => <p key={x.nombre} className="mt-1 text-emerald-700">✓ {x.nombre}<br /><span className="text-xs text-zinc-500">{fmtFechaHora(x.fecha)}</span></p>) : <p className="mt-1 text-xs text-zinc-400">Pendiente</p>}
+                {aps.length ? aps.map((x) => { const f = rol !== 'jefe_area' ? firmaDe(x.nombre) : null; return <div key={x.nombre} className="mt-1">{f && <img src={f.dataUrl} alt={`Firma de ${x.nombre}`} className="mx-auto h-12 w-auto" />}<p className="text-emerald-700">✓ {x.nombre}<br /><span className="text-xs text-zinc-500">{fmtFechaHora(x.fecha)}</span></p></div>; }) : <p className="mt-1 text-xs text-zinc-400">Pendiente</p>}
               </div>
             );
           })}

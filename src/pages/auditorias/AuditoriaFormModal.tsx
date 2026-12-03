@@ -12,6 +12,7 @@ import { esLider } from '../../domain/permisos';
 import { actualizarAuditoria, crearAuditoria } from '../../services/auditorias';
 import { construirPlanAuditoria } from '../../domain/plan';
 import type { Auditoria, Norma } from '../../types';
+import { EDICIONES_14001, EDICION_14001_DEFECTO, edicionDe } from '../../domain/edicion';
 
 const vacio = (anio = anioActual()): AuditoriaForm => ({
   anio,
@@ -20,6 +21,7 @@ const vacio = (anio = anioActual()): AuditoriaForm => ({
   objetivos: OBJETIVO_POR_DEFECTO,
   alcance: ALCANCE_POR_DEFECTO,
   normas: [...NORMAS],
+  edicion14001: EDICION_14001_DEFECTO,
   auditorLiderId: '',
   equipoIds: [],
   auditadosTexto: '',
@@ -31,7 +33,7 @@ const vacio = (anio = anioActual()): AuditoriaForm => ({
 export function AuditoriaFormModal({ open, onClose, auditoria, onCreada, anioInicial, prefill }: { open: boolean; onClose: () => void; auditoria?: Auditoria; onCreada?: (id: string) => void; anioInicial?: number; /** Datos iniciales (p. ej. desde el programa anual). */ prefill?: Partial<AuditoriaForm> }) {
   const u = useUsuario();
   const notify = useToast();
-  const { sucursales, areas, auditores, auditorias, hallazgos, mapa } = useData();
+  const { sucursales, areas, auditores, auditorias, hallazgos, requisitos, mapa } = useData();
   const [f, setF] = useState<AuditoriaForm>(vacio());
   const [errores, setErrores] = useState<string[]>([]);
   /** Tras el primer intento de guardar, los campos faltantes se marcan en rojo (y se actualizan al completarlos). */
@@ -58,7 +60,7 @@ export function AuditoriaFormModal({ open, onClose, auditoria, onCreada, anioIni
     setCambiarLider(false);
     if (auditoria) {
       const { anio, sucursalId, areaId, objetivos, alcance, normas, auditorLiderId, equipoIds, auditadosTexto, fechaPlanificada, fechaRealizacion, auditoriaAnteriorId } = auditoria;
-      setF({ anio, sucursalId, areaId, objetivos, alcance, normas, auditorLiderId, equipoIds, auditadosTexto, fechaPlanificada, fechaRealizacion, auditoriaAnteriorId });
+      setF({ anio, sucursalId, areaId, objetivos, alcance, normas, edicion14001: edicionDe(auditoria), auditorLiderId, equipoIds, auditadosTexto, fechaPlanificada, fechaRealizacion, auditoriaAnteriorId });
     } else {
       const base = { ...vacio(anioInicial), auditorLiderId: liderPorDefecto, equipoIds: [] as string[], ...(prefill ?? {}) };
       if (prefill?.areaId && !prefill.auditadosTexto) {
@@ -96,6 +98,9 @@ export function AuditoriaFormModal({ open, onClose, auditoria, onCreada, anioIni
       const reemplazar = !p.auditadosTexto.trim() || p.auditadosTexto === anterior;
       return { ...p, areaId, auditadosTexto: reemplazar ? textoEncargado(areaId) : p.auditadosTexto };
     });
+  // La edición ISO 14001 solo se puede cambiar mientras la auditoría no tenga hallazgos que citen ISO 14001
+  const edicionBloqueada = !!auditoria && hallazgos.some((h) => h.auditoriaId === auditoria.id && !h.anulado && h.normas.includes('ISO 14001'));
+  const hay2026 = requisitos.some((r) => r.norma === 'ISO 14001' && r.edicion === '2026' && r.activo);
   const conflictos = useMemo(() => conflictosIndependencia(f, mapa.auditores), [f, mapa.auditores]);
   const activos = auditores.filter((a) => a.activo || [f.auditorLiderId, ...f.equipoIds].includes(a.id));
 
@@ -243,6 +248,33 @@ export function AuditoriaFormModal({ open, onClose, auditoria, onCreada, anioIni
         <Field label="Normas de referencia" className="sm:col-span-2" error={err('normas')}>
           <CheckboxGroup<Norma> options={NORMAS.map((n) => ({ value: n, label: n }))} value={f.normas} onChange={(v) => set('normas', v)} />
         </Field>
+        {f.normas.includes('ISO 14001') && (
+          <Field label="¿Con qué edición de ISO 14001 auditarás?" className="sm:col-span-2" hint={edicionBloqueada ? 'No se puede cambiar: la auditoría ya tiene hallazgos con cláusulas ISO 14001.' : 'Define las cláusulas que podrás elegir en los hallazgos y la norma que aparece en el plan y el informe.'}>
+            <div role="radiogroup" aria-label="Edición ISO 14001" className="grid gap-2 sm:grid-cols-2">
+              {EDICIONES_14001.map((ed) => {
+                const on = f.edicion14001 === ed;
+                const sinCatalogo = ed === '2026' && !hay2026;
+                const off = edicionBloqueada || sinCatalogo;
+                return (
+                  <button
+                    key={ed}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    disabled={off && !on}
+                    onClick={() => set('edicion14001', ed)}
+                    className={cn('rounded-xl border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50', on ? 'border-panel bg-panel/5 ring-1 ring-panel' : 'border-zinc-200 hover:border-zinc-400')}
+                  >
+                    <b className="block text-sm text-zinc-900">ISO 14001:{ed}</b>
+                    <span className="text-xs text-zinc-500">
+                      {ed === EDICION_14001_DEFECTO ? 'Vigente en FMA (recomendada)' : sinCatalogo ? 'Primero separa las ediciones en Catálogos → Requisitos ISO' : 'Nueva edición, aún no en ejecución en FMA'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </Field>
+        )}
         <Field label="Objetivos" className="sm:col-span-2" error={err('objetivos')}>
           <Textarea value={f.objetivos} onChange={(e) => set('objetivos', e.target.value)} />
         </Field>

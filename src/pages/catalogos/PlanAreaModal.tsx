@@ -11,6 +11,7 @@ import { planSeedParaArea, puntosPlanDesdeTextos } from '../../data/planesSeed';
 import { leerPlanDocx, puntosDesdeTexto } from '../../lib/planDocx';
 import { guardarPlanArea } from '../../services/plan';
 import type { Area, GrupoPlan, PuntoPlan } from '../../types';
+import { EDICION_14001_DEFECTO, requisitoEnEdicion } from '../../domain/edicion';
 
 /** Editor de la plantilla del plan de auditoría de un área. */
 export function PlanAreaModal({ area, onClose }: { area: Area | null; onClose: () => void }) {
@@ -26,7 +27,8 @@ export function PlanAreaModal({ area, onClose }: { area: Area | null; onClose: (
     if (area) setPuntos(area.plan ?? []);
   }, [area]);
 
-  const idPorClave = useMemo(() => new Map(requisitos.map((r) => [`${r.norma}|${r.clausula}`, r.id])), [requisitos]);
+  // Los planes de área usan claves norma|cláusula: se muestran con la edición vigente de ISO 14001
+  const idPorClave = useMemo(() => new Map(requisitos.filter((r) => requisitoEnEdicion(r, EDICION_14001_DEFECTO)).map((r) => [`${r.norma}|${r.clausula}`, r.id])), [requisitos]);
   const seed = area ? planSeedParaArea(area.nombre) : null;
   if (!area) return null;
 

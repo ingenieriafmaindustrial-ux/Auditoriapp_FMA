@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pencil, Plus, Save, Trash2 } from 'lucide-react';
+import { CheckCircle2, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { Alerta, Button, Card, ErrorList, Field, Input, Modal, Textarea } from '../../../components/ui';
 import { MotivoModal } from '../../../components/shared/MotivoModal';
 import { useUsuario } from '../../../context/AuthContext';
@@ -13,7 +13,8 @@ import type { Accion, AnalisisCausa, Hallazgo } from '../../../types';
 
 type AccionForm = Omit<Accion, 'id' | 'creadoEn' | 'creadoPor'> & { id?: string };
 
-export default function TratamientoTab({ h, editable }: { h: Hallazgo; editable: boolean }) {
+/** Paso 1 (corrección + causa raíz) o paso 2 (acciones) del tratamiento; sin `vista` muestra ambos. */
+export default function TratamientoTab({ h, editable, vista, onDirty }: { h: Hallazgo; editable: boolean; vista?: 'base' | 'acciones'; onDirty?: (d: boolean) => void }) {
   const u = useUsuario();
   const notify = useToast();
   const [correccion, setCorreccion] = useState(h.correccion);
@@ -23,6 +24,8 @@ export default function TratamientoTab({ h, editable }: { h: Hallazgo; editable:
   const [accion, setAccion] = useState<AccionForm | null>(null);
   const [errores, setErrores] = useState<string[]>([]);
   const [cerrarOM, setCerrarOM] = useState(false);
+
+  useEffect(() => { onDirty?.(dirty); }, [dirty, onDirty]);
 
   useEffect(() => {
     if (!dirty) {
@@ -63,11 +66,15 @@ export default function TratamientoTab({ h, editable }: { h: Hallazgo; editable:
 
   const nuevaAccion = (): AccionForm => ({ tipo: nc ? 'correctiva' : 'mejora', descripcion: '', responsable: '', fechaCompromiso: plazoEfectivo(h) ?? hoyISO(), fechaImplementacion: null, implementada: false });
 
+  const verBase = vista !== 'acciones';
+  const verAcciones = vista !== 'base';
+  const baseGuardada = !!h.correccion.trim() && !!h.analisisCausa?.causaRaiz?.trim();
+
   return (
     <div className="space-y-4">
-      {requiereNuevaAccion(h) && <Alerta tipo="error">La última verificación fue <b>NO EFICAZ</b>: registra una nueva acción correctiva (RN-07).</Alerta>}
+      {verAcciones && requiereNuevaAccion(h) && <Alerta tipo="error">La última verificación fue <b>NO EFICAZ</b>: registra una nueva acción correctiva (RN-07).</Alerta>}
 
-      {h.tipo === 'OM' && h.cierreSinAccion && (
+      {verAcciones && h.tipo === 'OM' && h.cierreSinAccion && (
         <Alerta tipo="info">
           OM cerrada sin acción por {h.cierreSinAccion.usuarioNombre} ({fmtFechaHora(h.cierreSinAccion.fecha)}): {h.cierreSinAccion.motivo}
           {editable && esGestor(u.rol) && (
@@ -76,9 +83,9 @@ export default function TratamientoTab({ h, editable }: { h: Hallazgo; editable:
         </Alerta>
       )}
 
+      {verBase && (
       <Card
-        title={nc ? '1 · Respuesta del área' : 'Respuesta del área (opcional para OM)'}
-        actions={editable && dirty && <Button size="sm" variant="primary" icon={<Save className="h-3.5 w-3.5" />} loading={guardando} onClick={guardarBase}>Guardar</Button>}
+        title={nc ? 'Corrección y causa raíz' : 'Respuesta del área (opcional para OM)'}
       >
         <div className="grid gap-4 lg:grid-cols-2">
           <Field label="Corrección del hallazgo" hint="Cómo se solucionó la evidencia (acción inmediata).">
@@ -88,10 +95,25 @@ export default function TratamientoTab({ h, editable }: { h: Hallazgo; editable:
             <Textarea rows={5} value={causa.causaRaiz} disabled={!editable} onChange={(e) => { setCausa({ ...causa, metodo: 'otro', porques: [], causaRaiz: e.target.value }); setDirty(true); }} />
           </Field>
         </div>
+        {editable && (
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+            {dirty ? (
+              <Button variant="primary" icon={<Save className="h-4 w-4" />} loading={guardando} onClick={guardarBase} disabled={!correccion.trim() && !causa.causaRaiz.trim()}>
+                Guardar
+              </Button>
+            ) : baseGuardada ? (
+              <span className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Guardado</span>
+            ) : nc ? (
+              <span className="text-xs text-zinc-500">Escribe la corrección y la causa raíz; luego guarda para pasar a las acciones correctivas.</span>
+            ) : null}
+          </div>
+        )}
       </Card>
+      )}
 
+      {verAcciones && (
       <Card
-        title={nc ? '2 · Acciones correctivas (definidas por el área)' : 'Acciones de mejora (opcional, definidas por el área)'}
+        title={nc ? 'Acciones correctivas (definidas por el área)' : 'Acciones de mejora (opcional, definidas por el área)'}
         actions={
           editable && !(h.tipo === 'OM' && h.cierreSinAccion) && (
             <>
@@ -136,6 +158,7 @@ export default function TratamientoTab({ h, editable }: { h: Hallazgo; editable:
           </div>
         )}
       </Card>
+      )}
 
       <Modal
         open={!!accion}

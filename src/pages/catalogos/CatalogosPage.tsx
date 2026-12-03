@@ -8,13 +8,22 @@ import { useUsuario } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { NORMAS } from '../../lib/constants';
 import { errorMensaje, normalizar } from '../../lib/utils';
-import { actualizarRequisitos14001, requisitos14001Vigentes, cambiarActivo, cargarDatosIniciales, desactivarItemsCatalogo, eliminarItemsCatalogo, guardarItemCatalogo } from '../../services/catalogos';
+import { ediciones14001Separadas, separarEdiciones14001, cambiarActivo, cargarDatosIniciales, desactivarItemsCatalogo, eliminarItemsCatalogo, guardarItemCatalogo } from '../../services/catalogos';
 import type { Area, Norma } from '../../types';
 import { PlanAreaModal } from './PlanAreaModal';
 import { PlanPdfModal } from '../auditorias/hoja/PlanPdfModal';
 import { ImportarPlanesModal } from './ImportarPlanesModal';
 import { IconoAsistente } from '../../components/shared/AsistenteNormas';
 import { reentrenarAsistente, useAprendizaje } from '../../services/aprendizaje';
+import { EDICIONES_14001, EDICION_14001_DEFECTO, edicionRequisito } from '../../domain/edicion';
+
+/** Grupos del catálogo de requisitos: ISO 14001 se muestra separada por edición. */
+const GRUPOS_REQ = [
+  { clave: '9001', norma: 'ISO 9001' as const, edicion: null, titulo: 'ISO 9001:2015' },
+  { clave: '14001-2015', norma: 'ISO 14001' as const, edicion: '2015' as const, titulo: 'ISO 14001:2015' },
+  { clave: '14001-2026', norma: 'ISO 14001' as const, edicion: '2026' as const, titulo: 'ISO 14001:2026' },
+  { clave: '45001', norma: 'ISO 45001' as const, edicion: null, titulo: 'ISO 45001:2018' },
+];
 
 type HojaCat = 'sucursales' | 'areas' | 'auditores' | 'requisitos';
 type Registro = Record<string, unknown> & { id?: string };
@@ -51,6 +60,7 @@ export default function CatalogosPage() {
   const [errores, setErrores] = useState<string[]>([]);
   const [seeding, setSeeding] = useState(false);
   const [act14, setAct14] = useState(false);
+  const [revisar14, setRevisar14] = useState<string[]>([]);
   const [sel, setSel] = useState<string[]>([]);
   const [borrar, setBorrarState] = useState<{ ids: string[]; hoja: HojaCat } | null>(null);
   const setBorrar = (ids: string[] | null, h: HojaCat = borrar?.hoja ?? hoja) => setBorrarState(ids ? { ids, hoja: h } : null);
@@ -111,6 +121,7 @@ export default function CatalogosPage() {
     if (e.length) return;
     const { id, ...data } = edit;
     if (hoja === 'requisitos' && data.orden === undefined) data.orden = d.requisitos.length;
+    if (hoja === 'requisitos') { if (data.norma === 'ISO 14001') data.edicion = (data.edicion as string) || EDICION_14001_DEFECTO; else delete data.edicion; }
     try {
       await guardarItemCatalogo(u, hoja, (id as string) ?? null, { activo: true, ...data });
       notify('Guardado');
@@ -260,17 +271,29 @@ export default function CatalogosPage() {
         ]}
       />
       <div className="rounded-b-xl border border-t-0 border-zinc-300 bg-surface p-3 sm:p-4">
-        {hoja === 'requisitos' && !requisitos14001Vigentes(d.requisitos) && (
+        {hoja === 'requisitos' && !ediciones14001Separadas(d.requisitos) && (
           <div className="mb-3">
             <Alerta tipo="warn">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="min-w-0 flex-1">La norma vigente es <b>ISO 14001:2026</b>. Actualiza el catálogo para agregar las cláusulas nuevas (6.1.4, 6.1.5, 6.3) y retirar las que ya no existen. Los hallazgos históricos se conservan.</span>
+                <span className="min-w-0 flex-1">
+                  Separa <b>ISO 14001</b> en sus ediciones <b>2015</b> (vigente en FMA) y <b>2026</b>. Las cláusulas actuales quedan como 2015, porque todas las auditorías hechas son bajo esa edición; se crea el catálogo 2026 para elegirlo al crear una auditoría. No se modifica ningún hallazgo.
+                </span>
                 <Button size="sm" variant="dark" loading={act14} onClick={async () => {
                   setAct14(true);
-                  try { const r = await actualizarRequisitos14001(u, d.requisitos); notify(`ISO 14001:2026: ${r.agregados} nueva(s), ${r.actualizados} actualizada(s), ${r.retirados} retirada(s)`); }
-                  catch (e) { notify(errorMensaje(e), 'error'); } finally { setAct14(false); }
-                }}>Actualizar a ISO 14001:2026</Button>
+                  try {
+                    const r = await separarEdiciones14001(u, d.requisitos, d.hallazgos, (id) => d.mapa.auditorias[id]?.codigo ?? '?');
+                    setRevisar14(r.revisar);
+                    notify(`ISO 14001 separada: ${r.a2015} cláusula(s) 2015 · ${r.nuevos2026} cláusula(s) 2026 nuevas`);
+                  } catch (e) { notify(errorMensaje(e), 'error'); } finally { setAct14(false); }
+                }}>Separar ediciones 2015 / 2026</Button>
               </div>
+            </Alerta>
+          </div>
+        )}
+        {hoja === 'requisitos' && revisar14.length > 0 && (
+          <div className="mb-3">
+            <Alerta tipo="info">
+              Revisa la cláusula ISO 14001 de estos hallazgos: citan una cláusula que solo existe en 2026 o cuyo significado cambió entre ediciones (6.1.4, 10.1): <b>{revisar14.join(', ')}</b>.
             </Alerta>
           </div>
         )}
@@ -299,7 +322,7 @@ export default function CatalogosPage() {
           </div>
           {hoja !== 'auditores' && (
             <button type="button" className="chip" onClick={() => {
-              const keys = hoja === 'areas' ? gruposSucursal.map((g) => `s-${g.id}`) : NORMAS.map((n) => `n-${n}`);
+              const keys = hoja === 'areas' ? gruposSucursal.map((g) => `s-${g.id}`) : GRUPOS_REQ.map((g) => `n-${g.clave}`);
               const todos = keys.every((k) => estaAbierto(k, hoja === 'areas'));
               setAbiertos(Object.fromEntries(keys.map((k) => [k, !todos])));
             }}>Expandir / contraer todo</button>
@@ -351,20 +374,20 @@ export default function CatalogosPage() {
 
         {hoja === 'requisitos' && (
           <div className="space-y-2.5">
-            {NORMAS.map((n) => {
-              const lista = requisitosFiltrados.filter((r) => r.norma === n);
+            {GRUPOS_REQ.map(({ clave: gk, norma: n, edicion: ed, titulo: gt }) => {
+              const lista = requisitosFiltrados.filter((r) => r.norma === n && (!ed || edicionRequisito(r) === ed));
               const porCap = [...new Set(lista.map((r) => r.clausula.split('.')[0]))].sort((a, b) => Number(a) - Number(b));
               return (
                 <Seccion
-                  key={n}
-                  abierto={estaAbierto(`n-${n}`, false)}
-                  onToggle={() => alternar(`n-${n}`, false)}
+                  key={gk}
+                  abierto={estaAbierto(`n-${gk}`, false)}
+                  onToggle={() => alternar(`n-${gk}`, false)}
                   icono={<span className="text-[10px] font-bold">{n.replace('ISO ', '')}</span>}
-                  titulo={n}
-                  resumen={<>{lista.length} cláusula(s){nq ? ' coinciden' : ''} · {n === 'ISO 9001' ? 'Calidad' : n === 'ISO 14001' ? 'Medio ambiente' : 'Seguridad y salud en el trabajo'}</>}
+                  titulo={gt}
+                  resumen={<>{lista.length} cláusula(s){nq ? ' coinciden' : ''} · {n === 'ISO 9001' ? 'Calidad' : n === 'ISO 14001' ? `Medio ambiente${ed === EDICION_14001_DEFECTO ? ' · vigente en FMA' : ' · opcional por auditoría'}` : 'Seguridad y salud en el trabajo'}</>}
                 >
                   {lista.length === 0 ? <p className="px-4 py-3 text-sm text-zinc-500">Sin cláusulas.</p> : porCap.map((cap) => {
-                    const kc = `c-${n}-${cap}`;
+                    const kc = `c-${gk}-${cap}`;
                     const abiertoCap = estaAbierto(kc, false);
                     const filasCap = lista.filter((r) => r.clausula.split('.')[0] === cap);
                     return (
@@ -394,6 +417,11 @@ export default function CatalogosPage() {
                 <Field label="Norma">
                   <CheckboxGroup<Norma> options={NORMAS.map((n) => ({ value: n, label: n }))} value={edit.norma ? [edit.norma as Norma] : []} onChange={(v) => setEdit({ ...edit, norma: v[v.length - 1] ?? '' })} />
                 </Field>
+                {edit.norma === 'ISO 14001' && (
+                  <Field label="Edición">
+                    <Select value={str(edit.edicion) || EDICION_14001_DEFECTO} onChange={(e) => setEdit({ ...edit, edicion: e.target.value })} options={EDICIONES_14001.map((x) => ({ value: x, label: `ISO 14001:${x}` }))} />
+                  </Field>
+                )}
                 <Field label="Cláusula"><Input value={str(edit.clausula)} onChange={(e) => setEdit({ ...edit, clausula: e.target.value })} placeholder="7.5.3" /></Field>
                 <Field label="Título"><Input value={str(edit.titulo)} onChange={(e) => setEdit({ ...edit, titulo: e.target.value })} /></Field>
               </>

@@ -81,6 +81,8 @@ export interface RequisitoSeed {
 
 export interface Requisito extends RequisitoSeed {
   id: string;
+  /** Solo ISO 14001: edición a la que pertenece la cláusula (sin valor = 2015). */
+  edicion?: '2015' | '2026';
   orden: number;
   activo: boolean;
 }
@@ -128,6 +130,8 @@ export interface Auditoria {
   objetivos: string;
   alcance: string;
   normas: Norma[];
+  /** Edición de ISO 14001 con que se audita (sin valor = 2015). */
+  edicion14001?: '2015' | '2026';
   auditorLiderId: string;
   equipoIds: string[];
   participantes: string[]; // [líder, ...equipo] — usado por reglas de seguridad
@@ -310,6 +314,7 @@ export interface InformeSnapshot {
   objetivos: string;
   alcance: string;
   normas: Norma[];
+  edicion14001?: '2015' | '2026';
   auditorLider: string;
   equipo: string[];
   area: string;

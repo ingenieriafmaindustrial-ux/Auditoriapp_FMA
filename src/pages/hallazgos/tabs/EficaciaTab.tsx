@@ -15,7 +15,7 @@ import { ventanaEficacia } from '../../../domain/eficacia';
 import { esGestor } from '../../../domain/permisos';
 import type { Hallazgo, ResultadoEficacia } from '../../../types';
 
-export default function EficaciaTab({ h, editable }: { h: Hallazgo; editable: boolean }) {
+export default function EficaciaTab({ h, editable, terminar, onRegistrada }: { h: Hallazgo; editable: boolean; /** En el paso a paso: el botón dice «Guardar y terminar». */ terminar?: boolean; onRegistrada?: (r: ResultadoEficacia) => void }) {
   const u = useUsuario();
   const notify = useToast();
   const { auditorias, hallazgos, programa, mapa } = useData();
@@ -43,6 +43,7 @@ export default function EficaciaTab({ h, editable }: { h: Hallazgo; editable: bo
       notify(resultado === 'eficaz' ? 'Verificación registrada: hallazgo tratado' : 'Verificación NO eficaz registrada');
       setAnalisis('');
       setResultado(null);
+      onRegistrada?.(resultado);
       // Si con esta verificación el área no deja hallazgos sin revisar en la ventana, la revisión programada queda realizada
       if (revision && !revision.realizadoEn && esGestor(u.rol)) {
         const desde = ventanaEficacia(h.anio).desde;
@@ -93,7 +94,7 @@ export default function EficaciaTab({ h, editable }: { h: Hallazgo; editable: bo
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <ErrorList errores={errores} />
-            <Button variant="primary" icon={<Save className="h-4 w-4" />} loading={loading} onClick={registrar} className="ml-auto">Registrar verificación</Button>
+            <Button variant="primary" icon={<Save className="h-4 w-4" />} loading={loading} onClick={registrar} className="ml-auto">{terminar ? 'Guardar y terminar' : 'Registrar verificación'}</Button>
           </div>
         </Card>
       )}

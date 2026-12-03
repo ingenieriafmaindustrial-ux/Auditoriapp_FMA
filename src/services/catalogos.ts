@@ -3,9 +3,10 @@ import { db } from '../lib/firebase';
 import { SEED } from '../lib/constants';
 import { ahoraISO } from '../lib/dates';
 import { REQUISITOS_SEED } from '../data/requisitosSeed';
+import { REQUISITOS_14001_2015 } from '../data/requisitos14001_2015';
 import { COL, registrarBitacora } from './base';
 import { normalizar } from '../lib/utils';
-import type { Requisito, Usuario } from '../types';
+import type { Hallazgo, Requisito, Usuario } from '../types';
 
 export type CatalogoSimple = 'sucursales' | 'areas';
 
@@ -61,8 +62,12 @@ export async function cargarDatosIniciales(usuario: Usuario): Promise<{ auditorI
     const n = normalizar(nombre);
     if (!auditorIdUsuario && (nombreUsuario === n || nombreUsuario.startsWith(n + ' '))) auditorIdUsuario = ref.id;
   });
+  // ISO 14001 se carga en sus dos ediciones (2015 vigente en FMA; 2026 opcional por auditoría)
+  REQUISITOS_14001_2015.forEach((r, orden) =>
+    batch.set(doc(collection(db, COL.requisitos)), { ...r, edicion: '2015', orden, activo: true, actualizadoEn: now }),
+  );
   REQUISITOS_SEED.forEach((r, orden) =>
-    batch.set(doc(collection(db, COL.requisitos)), { ...r, orden, activo: true, actualizadoEn: now }),
+    batch.set(doc(collection(db, COL.requisitos)), { ...r, ...(r.norma === 'ISO 14001' ? { edicion: '2026' } : {}), orden: 100 + orden, activo: true, actualizadoEn: now }),
   );
   if (auditorIdUsuario && auditorIdUsuario !== usuario.auditorId) {
     batch.update(doc(db, COL.usuarios, usuario.id), { auditorId: auditorIdUsuario, actualizadoEn: now });
@@ -109,37 +114,62 @@ export async function desactivarItemsCatalogo(coleccion: string, ids: string[]) 
 }
 
 
-/** ¿Los requisitos de ISO 14001 cargados corresponden a la versión 2026? (6.1.5 es una cláusula nueva) */
-export const requisitos14001Vigentes = (reqs: Requisito[]) => !reqs.some((r) => r.norma === 'ISO 14001') || reqs.some((r) => r.norma === 'ISO 14001' && r.clausula === '6.1.5');
+/** ¿El catálogo ya tiene ISO 14001 separada en sus ediciones 2015 y 2026? */
+export const ediciones14001Separadas = (reqs: Requisito[]) => {
+  const iso = reqs.filter((r) => r.norma === 'ISO 14001');
+  return !iso.length || (iso.every((r) => r.edicion) && iso.some((r) => r.edicion === '2026') && iso.some((r) => r.edicion === '2015'));
+};
 
 /**
- * Deja vigente ISO 14001:2026: actualiza títulos, agrega cláusulas nuevas y desactiva las que ya no existen
- * (sin borrarlas, para no romper hallazgos históricos que las citan).
+ * Separa ISO 14001 en dos ediciones sin tocar hallazgos:
+ * - Las cláusulas que ya existen quedan como 2015 (con su título 2015), porque todas las auditorías hechas son bajo 2015.
+ *   Así los hallazgos existentes siguen apuntando a la misma cláusula, ahora con su título correcto.
+ * - Las que solo existen en 2026 (6.1.5, 6.3, 9.3.x) quedan marcadas como 2026.
+ * - Se crea el resto del catálogo 2026.
+ * Devuelve los hallazgos que conviene revisar (citan una cláusula solo-2026, o 6.1.4 / 10.1, que cambian de significado).
  */
-export async function actualizarRequisitos14001(usuario: Usuario, actuales: Requisito[]) {
-  const nuevos = REQUISITOS_SEED.map((r, orden) => ({ ...r, orden })).filter((r) => r.norma === 'ISO 14001');
-  const claves = new Set(nuevos.map((r) => r.clausula));
+export async function separarEdiciones14001(usuario: Usuario, actuales: Requisito[], hallazgos: Hallazgo[], codigoAuditoria: (id: string) => string) {
+  const t2015 = new Map(REQUISITOS_14001_2015.map((r, i) => [r.clausula, { titulo: r.titulo, orden: i }]));
+  const seed2026 = REQUISITOS_SEED.map((r, i) => ({ ...r, orden: 100 + i })).filter((r) => r.norma === 'ISO 14001');
   const previos = actuales.filter((r) => r.norma === 'ISO 14001');
   const now = ahoraISO();
   const batch = writeBatch(db);
-  let agregados = 0, actualizados = 0, retirados = 0;
-  nuevos.forEach((n) => {
-    const ya = previos.find((p) => p.clausula === n.clausula);
-    if (ya) {
-      if (ya.titulo !== n.titulo || ya.activo === false) { batch.update(doc(db, COL.requisitos, ya.id), { titulo: n.titulo, activo: true, actualizadoEn: now }); actualizados++; }
+  let a2015 = 0, nuevos2026 = 0;
+  const solo2026 = new Set<string>(); // ids de cláusulas existentes que pasan a 2026
+  const hay2026 = new Set(previos.filter((p) => p.edicion === '2026').map((p) => p.clausula));
+
+  previos.filter((p) => !p.edicion).forEach((p) => {
+    const v = t2015.get(p.clausula);
+    if (v) {
+      batch.update(doc(db, COL.requisitos, p.id), { edicion: '2015', titulo: v.titulo, orden: v.orden, activo: true, actualizadoEn: now });
+      a2015++;
     } else {
-      batch.set(doc(collection(db, COL.requisitos)), { ...n, activo: true, actualizadoEn: now });
-      agregados++;
+      const s = seed2026.find((x) => x.clausula === p.clausula);
+      batch.update(doc(db, COL.requisitos, p.id), { edicion: '2026', ...(s ? { titulo: s.titulo, orden: s.orden, activo: true } : {}), actualizadoEn: now });
+      solo2026.add(p.id);
+      hay2026.add(p.clausula);
     }
   });
-  previos.filter((p) => !claves.has(p.clausula) && p.activo !== false).forEach((p) => {
-    batch.update(doc(db, COL.requisitos, p.id), { activo: false, actualizadoEn: now });
-    retirados++;
+  // Cláusulas 2015 que no estaban en el catálogo
+  const yaClaus = new Set(previos.filter((p) => p.edicion === '2015' || (!p.edicion && t2015.has(p.clausula))).map((p) => p.clausula));
+  REQUISITOS_14001_2015.forEach((r, orden) => {
+    if (!yaClaus.has(r.clausula)) batch.set(doc(collection(db, COL.requisitos)), { ...r, edicion: '2015', orden, activo: true, actualizadoEn: now });
   });
+  seed2026.forEach((r) => {
+    if (hay2026.has(r.clausula)) return;
+    batch.set(doc(collection(db, COL.requisitos)), { ...r, edicion: '2026', activo: true, actualizadoEn: now });
+    nuevos2026++;
+  });
+
+  const cambianSentido = new Set(previos.filter((p) => !p.edicion && ['6.1.4', '10.1'].includes(p.clausula)).map((p) => p.id));
+  const revisar = hallazgos
+    .filter((h) => !h.anulado && h.requisitoIds.some((id) => solo2026.has(id) || (!h.historico && cambianSentido.has(id))))
+    .map((h) => `${codigoAuditoria(h.auditoriaId)} #${h.correlativo}`);
+
   registrarBitacora(batch, usuario, {
-    entidad: 'sistema', entidadId: 'iso14001-2026', auditoriaId: null, participantes: [], accion: 'editar',
-    detalle: `ISO 14001 actualizada a la versión 2026: ${agregados} cláusula(s) nueva(s), ${actualizados} actualizada(s), ${retirados} retirada(s)`,
+    entidad: 'sistema', entidadId: 'iso14001-ediciones', auditoriaId: null, participantes: [], accion: 'editar',
+    detalle: `ISO 14001 separada en ediciones: ${a2015} cláusula(s) quedan como 2015 (auditorías existentes), ${nuevos2026} cláusula(s) 2026 creadas`,
   });
   await batch.commit();
-  return { agregados, actualizados, retirados };
+  return { a2015, nuevos2026, revisar };
 }

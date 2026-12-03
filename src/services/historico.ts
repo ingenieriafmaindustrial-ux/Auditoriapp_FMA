@@ -7,6 +7,7 @@ import { claveAreaPlan } from '../data/planesSeed';
 import { codigoAuditoria, participantesDe } from '../domain/auditoriaReglas';
 import { calcularEstado } from '../domain/hallazgoReglas';
 import type { Accion, Area, Auditor, Auditoria, Hallazgo, Nivel, Norma, Requisito, Sucursal, TipoHallazgo, Usuario } from '../types';
+import { requisitoEnEdicion } from '../domain/edicion';
 
 // ---------- Formato del archivo (historico_2024_2026.json) ----------
 export interface HallazgoHist {
@@ -170,7 +171,8 @@ export async function importarHistorico(u: Usuario, plan: PlanImportacion, catal
   if (plan.sucursalesNuevas.length || plan.areasNuevas.length || plan.auditoresNuevos.length) await bc.commit();
 
   const reqPorClave: Record<string, Requisito> = {};
-  c.requisitos.forEach((r) => (reqPorClave[claveReq(r)] = r));
+  // Los informes históricos son bajo ISO 14001:2015
+  c.requisitos.filter((r) => requisitoEnEdicion(r, '2015')).forEach((r) => (reqPorClave[claveReq(r)] = r));
 
   // 2) Auditorías en orden cronológico (los números correlativos siguen la fecha)
   const orden = [...pendientes].sort((x, y) => x.a.anio - y.a.anio || FECHA_FALLBACK(x.a).localeCompare(FECHA_FALLBACK(y.a)));

@@ -14,6 +14,7 @@ import { PlanPdfModal } from './PlanPdfModal';
 import { AyudaMemoria } from '../../../components/shared/AyudaMemoria';
 import { ayudaMemoria } from '../../../data/infoDocumentada';
 import type { Auditoria, EstadoPunto, Hallazgo, Norma, PuntoPlanAuditoria } from '../../../types';
+import { edicionDe, versionNorma } from '../../../domain/edicion';
 
 const TONO: Record<EstadoPunto, string> = {
   pendiente: 'border-zinc-300 text-zinc-500',
@@ -94,7 +95,7 @@ export function PlanAuditoria({ auditoria: a, hallazgos, editable, onIrHallazgo 
       auditorLider: mapa.auditores[a.auditorLiderId]?.nombre ?? '',
       equipo: a.equipoIds.map((x) => mapa.auditores[x]?.nombre).filter((x): x is string => !!x),
       auditados: a.auditadosTexto,
-      normas: a.normas,
+      normas: a.normas.map((n) => versionNorma(n, edicionDe(a))),
       puntos: plan.filter((p) => p.origen === 'plan' || p.origen === 'manual').map((p) => ({ titulo: p.titulo, grupo: '', requisitos: [], referencia: p.referencia })),
     }).catch((e) => notify(errorMensaje(e), 'error'));
 
@@ -304,7 +305,7 @@ export function PlanAuditoria({ auditoria: a, hallazgos, editable, onIrHallazgo 
           base={{
             codigo: a.codigo, anio: a.anio, objetivos: a.objetivos, alcance: a.alcance,
             sucursal: mapa.sucursales[a.sucursalId]?.nombre ?? '', area: mapa.areas[a.areaId]?.nombre ?? '',
-            auditados: a.auditadosTexto, normas: a.normas,
+            auditados: a.auditadosTexto, normas: a.normas.map((n) => versionNorma(n, edicionDe(a))),
             puntos: plan.filter((p) => p.origen === 'plan' || p.origen === 'manual').map((p) => ({ titulo: p.titulo, grupo: '', requisitos: [], referencia: p.referencia })),
           }}
           alDescargar={(equipo, fecha) => void registrarDescargaPlanPdf(u, a, equipo, fecha).catch(() => undefined)}

@@ -15,6 +15,7 @@ import { checklistEditable, hallazgoDescripcionEditable, progresoChecklist } fro
 import { agregarItemsChecklist, actualizarItemChecklist, eliminarItemChecklist } from '../../../services/auditorias';
 import { HallazgoFormModal, type HallazgoPrefill } from '../../hallazgos/HallazgoFormModal';
 import type { Auditoria, ChecklistItem, ResultadoChecklist } from '../../../types';
+import { edicionDe } from '../../../domain/edicion';
 
 const colores: Record<ResultadoChecklist, string> = {
   pendiente: 'border-zinc-300 bg-surface text-zinc-600',
@@ -191,7 +192,7 @@ export default function ChecklistTab({ a, items, loading }: { a: Auditoria; item
             </Field>
           )}
           <Field label={modal === 'clausulas' ? 'Cláusulas (1 ítem por cláusula)' : 'Requisitos relacionados (opcional)'}>
-            <RequisitoPicker value={reqSel} onChange={setReqSel} normas={a.normas} />
+            <RequisitoPicker value={reqSel} onChange={setReqSel} normas={a.normas} edicion={edicionDe(a)} />
           </Field>
           <ErrorList errores={errores} />
         </div>

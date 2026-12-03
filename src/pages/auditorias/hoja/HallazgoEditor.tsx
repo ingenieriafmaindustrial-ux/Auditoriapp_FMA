@@ -14,6 +14,7 @@ import { cn, errorMensaje } from '../../../lib/utils';
 import { validarHallazgoBase } from '../../../domain/hallazgoReglas';
 import { actualizarDatosHallazgo, crearHallazgo, type HallazgoForm } from '../../../services/hallazgos';
 import type { Auditoria, Hallazgo, TipoHallazgo } from '../../../types';
+import { edicionDe } from '../../../domain/edicion';
 
 const colorNivel = { BAJA: 'border-emerald-600 bg-emerald-600 text-white', MEDIA: 'border-amber-500 bg-amber-400 text-ink', ALTA: 'border-red-600 bg-red-600 text-white' } as const;
 
@@ -53,7 +54,7 @@ export function HallazgoEditor({ auditoria, hallazgo, numero, onCancel, onSaved,
   const set = <K extends keyof HallazgoForm>(k: K, v: HallazgoForm[K]) => setF((p) => ({ ...p, [k]: v }));
 
   async function guardar() {
-    const e = validarHallazgoBase(f);
+    const e = validarHallazgoBase(f, mapa.requisitos);
     setErrores(e);
     if (e.length) return;
     setLoading(true);
@@ -126,7 +127,7 @@ export function HallazgoEditor({ auditoria, hallazgo, numero, onCancel, onSaved,
           <EscalaImpacto texto={f.descripcion} tipo={f.tipo} nivel={f.nivel} reincidente={reincidente} onNivel={(n) => set('nivel', n)} />
         </div>
         <Field label={f.tipo === 'NC' ? 'Requisito / norma' : 'Requisito / norma (opcional)'} className="md:col-span-2" hint={f.tipo === 'OM' ? 'Una oportunidad de mejora no siempre se asocia a un requisito de la norma.' : undefined}>
-          <RequisitoPicker value={f.requisitoIds} onChange={(v) => set('requisitoIds', v)} normas={auditoria.normas} />
+          <RequisitoPicker value={f.requisitoIds} onChange={(v) => set('requisitoIds', v)} normas={auditoria.normas} edicion={edicionDe(auditoria)} tipo={f.tipo} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-3 md:col-span-2">
           <Field label="Fecha de detección">

@@ -14,6 +14,7 @@ import { cn, errorMensaje } from '../../lib/utils';
 import { validarHallazgoBase } from '../../domain/hallazgoReglas';
 import { actualizarDatosHallazgo, crearHallazgo, type HallazgoForm } from '../../services/hallazgos';
 import type { Auditoria, Hallazgo, Nivel, TipoHallazgo } from '../../types';
+import { edicionDe } from '../../domain/edicion';
 
 export type HallazgoPrefill = Partial<Pick<HallazgoForm, 'tipo' | 'requisitoIds' | 'descripcion' | 'checklistItemId'>>;
 
@@ -60,7 +61,7 @@ export function HallazgoFormModal({ open, onClose, auditoria, hallazgo, prefill,
     ).catch((e) => console.warn('[aprendizaje]', e));
 
   async function guardar() {
-    const e = validarHallazgoBase(f);
+    const e = validarHallazgoBase(f, mapa.requisitos);
     setErrores(e);
     if (e.length) return;
     setLoading(true);
@@ -104,7 +105,7 @@ export function HallazgoFormModal({ open, onClose, auditoria, hallazgo, prefill,
           </div>
         </Field>
         <Field label="Requisito / norma" className="sm:col-span-2">
-          <RequisitoPicker value={f.requisitoIds} onChange={(v) => set('requisitoIds', v)} normas={auditoria.normas} />
+          <RequisitoPicker value={f.requisitoIds} onChange={(v) => set('requisitoIds', v)} normas={auditoria.normas} edicion={edicionDe(auditoria)} tipo={f.tipo} />
         </Field>
         <Field label="Descripción del hallazgo" className="sm:col-span-2" hint="Redacte: requisito + evidencia objetiva + incumplimiento/oportunidad.">
           <Textarea rows={f.descripcion.includes('\n') ? 9 : 5} value={f.descripcion} onChange={(e) => set('descripcion', e.target.value)} />

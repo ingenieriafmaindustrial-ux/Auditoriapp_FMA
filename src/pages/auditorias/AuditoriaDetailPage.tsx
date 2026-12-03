@@ -16,7 +16,7 @@ import { useData } from '../../context/DataContext';
 import { useUsuario } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useBitacora, useEvidencias, useInformes } from '../../hooks/useAuditoriaData';
-import { AYUDA_ESTADOS, NORMA_VERSION, PLAZO_SEGUIMIENTO_DIAS } from '../../lib/constants';
+import { AYUDA_ESTADOS, PLAZO_SEGUIMIENTO_DIAS } from '../../lib/constants';
 import { ahoraISO, fmtFecha, fmtFechaHora } from '../../lib/dates';
 import { cn, errorMensaje } from '../../lib/utils';
 import { hallazgoDescripcionEditable, transicionesDisponibles, validarEnvioRevisionSimple, type Transicion } from '../../domain/auditoriaReglas';
@@ -30,6 +30,7 @@ import { HallazgoItem } from './hoja/HallazgoItem';
 import { SalaAuditoria } from '../../components/shared/SalaAuditoria';
 import { usePresencia } from '../../services/presencia';
 import type { Aprobacion, EditandoEn, EstadoAuditoria, InformeSnapshot, RevisionDoc } from '../../types';
+import { edicionDe, versionNorma } from '../../domain/edicion';
 
 const ETAPAS: { key: Exclude<EstadoAuditoria, 'anulada'>; label: string }[] = [
   { key: 'planificada', label: 'Planificada' },
@@ -387,7 +388,7 @@ export default function AuditoriaDetailPage() {
               <Dato label="Equipo auditor">{a.equipoIds.map((x) => mapa.auditores[x]?.nombre).filter(Boolean).join(', ') || '—'}</Dato>
               <Dato label="Auditado (jefe / encargado)">{a.auditadosTexto}</Dato>
               <Dato label="Fecha">{fmtFecha(a.fechaRealizacion ?? a.fechaPlanificada)}</Dato>
-              <Dato label="Normas de referencia" ancho>{a.normas.map((n) => NORMA_VERSION[n]).join(' · ')}</Dato>
+              <Dato label="Normas de referencia" ancho>{a.normas.map((n) => versionNorma(n, edicionDe(a))).join(' · ')}</Dato>
               <Dato label="Objetivos" ancho>{a.objetivos}</Dato>
               <Dato label="Alcance" ancho>{a.alcance}</Dato>
             </dl>
