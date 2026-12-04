@@ -1,0 +1,21 @@
+[
+  {
+    "version": "1.1.0",
+    "fecha": "2026-12-04",
+    "cambios": [
+      "Aviso de nueva versión: la app avisa cuando hay una mejora publicada.",
+      "Calendario: varias revisiones de eficacia el mismo día, con hora, formato (presencial / on-line) y más de un auditor.",
+      "Hora y formato también para auditorías y seguimientos."
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "fecha": "2026-12-03",
+    "cambios": [
+      "ISO 14001: se elige la edición 2015 o 2026 al crear la auditoría.",
+      "Una NC lleva una sola cláusula por norma.",
+      "Firmas del equipo auditor en el informe Word.",
+      "Tratamiento del hallazgo paso a paso."
+    ]
+  }
+]
