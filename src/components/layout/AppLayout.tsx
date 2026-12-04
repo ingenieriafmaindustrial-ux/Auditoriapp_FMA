@@ -16,6 +16,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { ErrorBoundary } from '../shared/ErrorBoundary';
 import { ReportarProblema } from '../shared/ReportarProblema';
 import { abrirReporte } from '../../lib/errores';
+import { VERSION_ACTUAL } from '../../lib/actualizacion';
 
 export function AppLayout() {
   const u = useUsuario();
@@ -72,6 +73,7 @@ export function AppLayout() {
                 <button onClick={logout} className="flex w-full items-center gap-2 px-3 py-2 text-left text-red-600 hover:bg-zinc-100">
                   <LogOut className="h-4 w-4" /> Cerrar sesión
                 </button>
+                <p className="border-t border-zinc-100 px-3 py-1.5 text-[11px] text-zinc-400">FMA AuditoriAPP v{VERSION_ACTUAL}</p>
               </div>
             )}
           </div>
