@@ -6,7 +6,8 @@ import { arrayUnion, doc, increment, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { fijarReportadorErrores } from './utils';
 
-export const VERSION_APP = typeof __APP_BUILD__ === 'string' ? `v${__APP_VERSION__} · ${__APP_BUILD__}` : 'dev';
+// Cada constante se protege con typeof: si vite.config.ts no la define, la app no se cae
+export const VERSION_APP = typeof __APP_BUILD__ === 'string' ? `${typeof __APP_VERSION__ === 'string' ? `v${__APP_VERSION__} · ` : ''}${__APP_BUILD__}` : 'dev';
 
 /** Errores esperables por acción del usuario: no se registran. */
 const IGNORAR = new Set([
