@@ -66,7 +66,7 @@ export default function EficaciaTab({ h, editable, terminar, onRegistrada }: { h
           <p className="mb-3 flex items-center gap-2 text-xs text-zinc-600">
             <CalendarCheck2 className="h-4 w-4 text-zinc-500" />
             {revision ? (
-              <span>Revisión programada del área: <b>{new Date(`${revision.fecha}T12:00:00`).toLocaleDateString('es-CL', { weekday: 'long' })} {fmtFecha(revision.fecha)}</b> · {mapa.auditores[revision.auditorLiderId]?.nombre ?? '—'}{revision.realizadoEn ? ' · realizada' : ''}</span>
+              <span>Revisión programada del área: <b>{new Date(`${revision.fecha}T12:00:00`).toLocaleDateString('es-CL', { weekday: 'long' })} {fmtFecha(revision.fecha)}{revision.hora ? ` · ${revision.hora} h` : ''}{revision.modalidad === 'online' ? ' · On-line' : ''}</b> · {mapa.auditores[revision.auditorLiderId]?.nombre ?? '—'}{revision.realizadoEn ? ' · realizada' : ''}</span>
             ) : (
               <span>El área aún no tiene medición de eficacia programada (Calendario → Programar eficacia).</span>
             )}

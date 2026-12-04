@@ -90,7 +90,7 @@ function FilasGrupo({ g, meses, mesActual, delArea, auditores, u, puedeProgramar
                           key={e.id}
                           type="button"
                           onClick={() => onSelect(e)}
-                          title={`${TIPO_PROGRAMA[e.tipo].label} · ${ar.nombre} · ${e.fecha} · ${est.label} · Líder: ${auditores[e.liderId]?.nombre ?? '—'}`}
+                          title={`${TIPO_PROGRAMA[e.tipo].label} · ${ar.nombre} · ${e.fecha}${e.hora ? ` ${e.hora} h` : ''}${e.modalidad === 'online' ? ' · On-line' : ''} · ${est.label} · Líder: ${auditores[e.liderId]?.nombre ?? '—'}`}
                           className={'flex min-h-8 cursor-pointer items-center justify-between gap-1 rounded-md border-l-[3px] px-1.5 py-1 text-left text-xs font-semibold transition-transform duration-150 hover:-translate-y-px ' + (e.estado === 'cancelada' ? 'line-through opacity-60' : '') + (mia ? ' ring-1 ring-brand' : '')}
                           style={{ background: est.fondo, borderColor: est.color, color: 'var(--color-zinc-900)' }}
                         >

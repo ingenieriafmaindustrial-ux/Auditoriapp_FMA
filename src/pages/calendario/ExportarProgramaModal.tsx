@@ -102,8 +102,8 @@ export function ExportarProgramaModal({ open, onClose, anio, eventos, grupos, al
             }),
           })),
         detalle: vigentes.map((e) => ({
-          fecha: `${e.fecha.slice(8, 10)}-${e.fecha.slice(5, 7)}-${e.fecha.slice(0, 4)}`,
-          tipo: TIPO_PROGRAMA[e.tipo].label,
+          fecha: `${e.fecha.slice(8, 10)}-${e.fecha.slice(5, 7)}-${e.fecha.slice(0, 4)}${e.hora ? ` ${e.hora}` : ''}`,
+          tipo: `${TIPO_PROGRAMA[e.tipo].label}${e.modalidad === 'online' ? ' (on-line)' : ''}`,
           area: mapa.areas[e.areaId]?.nombre ?? '—',
           sucursal: mapa.sucursales[e.sucursalId]?.nombre ?? '—',
           lider: mapa.auditores[e.liderId]?.nombre ?? '—',

@@ -7,6 +7,8 @@ import { ToastProvider } from './context/ToastContext';
 import { ThemeProvider } from './context/ThemeContext';
 import './index.css';
 import './lib/pwa';
+import './lib/actualizacion';
+import { AvisoActualizacion } from './components/shared/AvisoActualizacion';
 import { instalarCapturaErrores } from './lib/errores';
 
 instalarCapturaErrores();
@@ -18,6 +20,7 @@ createRoot(document.getElementById('root')!).render(
       <ToastProvider>
         <AuthProvider>
           <App />
+          <AvisoActualizacion />
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

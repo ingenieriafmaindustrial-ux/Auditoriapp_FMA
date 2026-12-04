@@ -2,6 +2,10 @@
 
 /** Fecha y hora de compilación (vite.config.ts → define). */
 declare const __APP_BUILD__: string;
+/** Número de versión (package.json). */
+declare const __APP_VERSION__: string;
+/** Identificador único de la compilación (compara con /version.json). */
+declare const __APP_ID_BUILD__: string;
 
 interface ImportMetaEnv {
   readonly VITE_FIREBASE_API_KEY: string;

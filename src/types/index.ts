@@ -167,6 +167,7 @@ export interface Auditoria {
 
 // ---------- Programa anual de auditorías (ISO 19011 §5.4) ----------
 export type TipoProgramado = 'auditoria' | 'seguimiento' | 'eficacia';
+export type Modalidad = 'presencial' | 'online';
 
 /** Actividad programada para un área: auditoría (al ejecutarse se crea y queda vinculada), seguimiento o medición de eficacia. */
 export interface ProgramaItem {
@@ -177,6 +178,10 @@ export interface ProgramaItem {
   sucursalId: string;
   areaId: string;
   fecha: ISODate;
+  /** Hora de inicio "HH:MM" (opcional). */
+  hora?: string | null;
+  /** Formato de la actividad (sin valor = presencial). */
+  modalidad?: Modalidad | null;
   auditorLiderId: string;
   equipoIds: string[];
   notas: string;

@@ -1,6 +1,6 @@
 // Programa anual de auditorías: estados derivados, eventos de calendario e indicadores. Funciones puras.
 import { diasHasta, hoyISO } from '../lib/dates';
-import type { Auditoria, ProgramaItem, TipoProgramado, Usuario } from '../types';
+import type { Auditoria, Modalidad, ProgramaItem, TipoProgramado, Usuario } from '../types';
 
 export type EstadoProgramado = 'programada' | 'proxima' | 'atrasada' | 'en_curso' | 'realizada' | 'cancelada';
 
@@ -18,6 +18,11 @@ export const TIPO_PROGRAMA: Record<TipoProgramado, { label: string; corto: strin
   seguimiento: { label: 'Seguimiento', corto: 'Seguimiento', letra: 'S', descripcion: 'Revisión del avance de las acciones comprometidas por el área.' },
   eficacia: { label: 'Medición de eficacia', corto: 'Eficacia', letra: 'E', descripcion: 'Verificación de que las acciones correctivas eliminaron la causa.' },
 };
+export const MODALIDAD: Record<Modalidad, string> = { presencial: 'Presencial', online: 'On-line' };
+export const modalidadDe = (p: { modalidad?: Modalidad | null } | null | undefined): Modalidad => p?.modalidad ?? 'presencial';
+/** "09:30 · On-line" (vacío si no hay hora y es presencial sin registrar). */
+export const horaYFormato = (p: { hora?: string | null; modalidad?: Modalidad | null }) => [p.hora ? `${p.hora} h` : null, p.modalidad ? MODALIDAD[p.modalidad] : null].filter(Boolean).join(' · ');
+
 export const tipoDe = (p: Pick<ProgramaItem, 'tipo'> | null | undefined): TipoProgramado => p?.tipo ?? 'auditoria';
 
 /** Días de anticipación con que una auditoría programada pasa a "Próxima" y avisa en la campana. */
@@ -43,6 +48,8 @@ export interface EventoAuditoria {
   areaId: string;
   liderId: string;
   equipoIds: string[];
+  hora: string | null;
+  modalidad: Modalidad | null;
   estado: EstadoProgramado;
   programa: ProgramaItem | null;
   auditoria: Auditoria | null;
@@ -53,7 +60,7 @@ export function construirEventos(programa: ProgramaItem[], auditorias: Auditoria
   const vinculadas = new Set(programa.map((p) => p.auditoriaId).filter(Boolean));
   const ev: EventoAuditoria[] = programa.map((p) => {
     const aud = p.auditoriaId ? porId[p.auditoriaId] : undefined;
-    return { id: `p-${p.id}`, tipo: tipoDe(p), fecha: p.fecha, anio: p.anio, sucursalId: p.sucursalId, areaId: p.areaId, liderId: aud?.auditorLiderId ?? p.auditorLiderId, equipoIds: aud?.equipoIds ?? p.equipoIds, estado: estadoProgramado(p, aud), programa: p, auditoria: aud ?? null };
+    return { id: `p-${p.id}`, tipo: tipoDe(p), fecha: p.fecha, anio: p.anio, sucursalId: p.sucursalId, areaId: p.areaId, liderId: aud?.auditorLiderId ?? p.auditorLiderId, equipoIds: aud?.equipoIds ?? p.equipoIds, hora: p.hora ?? null, modalidad: p.modalidad ?? null, estado: estadoProgramado(p, aud), programa: p, auditoria: aud ?? null };
   });
   auditorias
     .filter((a) => !vinculadas.has(a.id) && a.estado !== 'anulada')
@@ -61,9 +68,9 @@ export function construirEventos(programa: ProgramaItem[], auditorias: Auditoria
       const fecha = a.fechaRealizacion ?? a.fechaPlanificada;
       if (!fecha) return;
       const estado: EstadoProgramado = a.estado === 'cerrada' ? 'realizada' : a.estado === 'planificada' ? (diasHasta(fecha) < 0 ? 'atrasada' : diasHasta(fecha) <= DIAS_AVISO_PROGRAMA ? 'proxima' : 'programada') : 'en_curso';
-      ev.push({ id: `a-${a.id}`, tipo: 'auditoria', fecha, anio: Number(fecha.slice(0, 4)), sucursalId: a.sucursalId, areaId: a.areaId, liderId: a.auditorLiderId, equipoIds: a.equipoIds, estado, programa: null, auditoria: a });
+      ev.push({ id: `a-${a.id}`, tipo: 'auditoria', fecha, anio: Number(fecha.slice(0, 4)), sucursalId: a.sucursalId, areaId: a.areaId, liderId: a.auditorLiderId, equipoIds: a.equipoIds, hora: null, modalidad: null, estado, programa: null, auditoria: a });
     });
-  return ev.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return ev.sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora ?? '99').localeCompare(b.hora ?? '99'));
 }
 
 /** ¿El usuario participa (líder o equipo) en el evento? */

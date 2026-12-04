@@ -61,7 +61,7 @@ export function usePendientes() {
         const d = diasHasta(e.fecha);
         const cuando = d === 0 ? 'hoy' : d === 1 ? 'mañana' : `en ${d} días`;
         const rol = e.liderId === u.auditorId ? 'auditor líder' : 'equipo auditor';
-        items.push({ id: `ag-${e.id}-${e.fecha}`, tipo: 'agenda', titulo: `${TIPO_PROGRAMA[e.tipo].label} ${mapa.areas[e.areaId]?.nombre ?? ''} ${cuando}`, detalle: `${fmtFecha(e.fecha)} · ${mapa.sucursales[e.sucursalId]?.nombre ?? ''} · participas como ${rol}`, to: `/calendario?ver=${e.id}` });
+        items.push({ id: `ag-${e.id}-${e.fecha}`, tipo: 'agenda', titulo: `${TIPO_PROGRAMA[e.tipo].label} ${mapa.areas[e.areaId]?.nombre ?? ''} ${cuando}`, detalle: `${fmtFecha(e.fecha)}${e.hora ? ` ${e.hora} h` : ''}${e.modalidad === 'online' ? ' · On-line' : ''} · ${mapa.sucursales[e.sucursalId]?.nombre ?? ''} · participas como ${rol}`, to: `/calendario?ver=${e.id}` });
       });
     eventos
       .filter((e) => e.estado === 'atrasada' && (asignadoA(e, u) || u.rol === 'auditor_lider'))

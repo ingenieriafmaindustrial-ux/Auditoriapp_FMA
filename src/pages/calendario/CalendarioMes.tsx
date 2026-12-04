@@ -1,7 +1,7 @@
 import { addDays, endOfMonth, endOfWeek, format, isSameMonth, startOfMonth, startOfWeek } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { CalendarX, Plus } from 'lucide-react';
-import { ESTADO_PROGRAMA, TIPO_PROGRAMA, asignadoA, iniciales, type EventoAuditoria } from '../../domain/programa';
+import { CalendarX, Monitor, Plus } from 'lucide-react';
+import { ESTADO_PROGRAMA, MODALIDAD, TIPO_PROGRAMA, asignadoA, iniciales, type EventoAuditoria } from '../../domain/programa';
 import { hoyISO } from '../../lib/dates';
 import type { Area, Auditor, Usuario } from '../../types';
 
@@ -13,12 +13,14 @@ function Ficha({ e, area, lider, mia, onClick, compacta = false }: { e: EventoAu
     <button
       type="button"
       onClick={onClick}
-      title={`${TIPO_PROGRAMA[e.tipo].label} · ${area} · ${est.label} · Líder: ${lider}`}
+      title={`${TIPO_PROGRAMA[e.tipo].label} · ${area}${e.hora ? ` · ${e.hora} h` : ''}${e.modalidad ? ` · ${MODALIDAD[e.modalidad]}` : ''} · ${est.label} · Líder: ${lider}`}
       className={'flex w-full cursor-pointer items-center gap-1.5 rounded-md border-l-[3px] text-left transition-transform duration-150 hover:-translate-y-px ' + (compacta ? 'min-h-7 px-1.5 py-0.5 text-[11px]' : 'min-h-12 px-3 py-2 text-sm') + (e.estado === 'cancelada' ? ' line-through opacity-60' : '') + (mia ? ' ring-1 ring-brand' : '')}
       style={{ background: est.fondo, borderColor: est.color }}
     >
       <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-panel text-[9px] font-bold text-brand" aria-label={TIPO_PROGRAMA[e.tipo].label}>{TIPO_PROGRAMA[e.tipo].letra}</span>
+      {e.hora && <span className="shrink-0 font-semibold tabular-nums text-zinc-600">{e.hora}</span>}
       <span className="min-w-0 flex-1 truncate font-semibold text-zinc-900">{area}</span>
+      {e.modalidad === 'online' && <Monitor className="h-3 w-3 shrink-0 text-zinc-500" aria-label="On-line" />}
       <span className="shrink-0 rounded bg-surface/70 px-1 text-[10px] font-semibold text-zinc-600">{iniciales(lider)}</span>
       {!compacta && <span className="shrink-0 text-xs" style={{ color: est.color }}>{est.label}</span>}
     </button>

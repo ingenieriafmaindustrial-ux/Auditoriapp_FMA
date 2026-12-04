@@ -6,7 +6,7 @@ import { useData } from '../../context/DataContext';
 import { useUsuario } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { esGestor } from '../../domain/permisos';
-import { ESTADO_PROGRAMA, TIPO_PROGRAMA, asignadoA, type EventoAuditoria } from '../../domain/programa';
+import { ESTADO_PROGRAMA, TIPO_PROGRAMA, asignadoA, type EventoAuditoria, MODALIDAD, modalidadDe } from '../../domain/programa';
 import { diasHasta, fmtFecha } from '../../lib/dates';
 import { errorMensaje } from '../../lib/utils';
 import { cancelarPrograma, eliminarPrograma, marcarRealizado } from '../../services/programa';
@@ -131,6 +131,8 @@ export function VistaPreviaModal({ evento, onClose, onCrear, onEditar, onPlanPdf
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl bg-zinc-50 px-4 py-3">
           <span className="flex items-center gap-2"><CalendarClock className="h-5 w-5 text-brand" /><b className="text-lg text-zinc-900">{fmtFecha(e.fecha)}</b></span>
+          {e.hora && <span className="text-sm font-semibold text-zinc-900">{e.hora} h</span>}
+          {e.programa && <span className="rounded-full bg-zinc-200 px-2 py-0.5 text-xs font-semibold text-zinc-700">{MODALIDAD[modalidadDe(e)]}</span>}
           <span className="text-sm font-semibold" style={{ color: dias < 0 && e.estado === 'atrasada' ? 'var(--viz-critical)' : undefined }}>{cuando}</span>
           {e.auditoria && <span className="text-sm text-zinc-600">Auditoría {e.auditoria.codigo}</span>}
         </div>
