@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.3.0",
+    "fecha": "2026-12-14",
+    "cambios": [
+      "Cierre del ciclo anual: al verificar la eficacia, el seguimiento se cierra siempre.",
+      "EFICAZ → Tratada. NO EFICAZ → Cerrada · no eficaz (o Cerrada · sin tratamiento si el área no registró acciones).",
+      "Las NC cerradas sin eficacia pasan como pendientes a la próxima auditoría del área.",
+      "En Hallazgos, la pestaña Tratados ahora se llama Cerrados.",
+      "Se leen mejor los pasos completados del tratamiento en modo oscuro."
+    ]
+  },
+  {
     "version": "1.2.0",
     "fecha": "2026-12-14",
     "cambios": [
