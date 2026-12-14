@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.4.1",
+    "fecha": "2026-12-14",
+    "cambios": [
+      "Las oportunidades de mejora (OM) verificadas como NO EFICAZ se cierran de inmediato: no tienen plazo de corrección ni generan reincidencia.",
+      "Los avisos de reincidencia incluyen solo No Conformidades."
+    ]
+  },
+  {
     "version": "1.4.0",
     "fecha": "2026-12-14",
     "cambios": [
