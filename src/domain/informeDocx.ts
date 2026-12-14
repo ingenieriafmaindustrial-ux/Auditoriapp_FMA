@@ -404,6 +404,8 @@ export interface DatosAvisos {
   auditorLider: string;
   emitidoPor: string;
   fechaEmision: string;
+  /** reincidencia: plazo vencido sin eficacia (por defecto). plazo: notifica el inicio del plazo de corrección. */
+  modo?: 'reincidencia' | 'plazo';
 }
 
 function seccionArea(av: AvisoArea, d: DatosAvisos): (Paragraph | Table)[] {
@@ -415,12 +417,12 @@ function seccionArea(av: AvisoArea, d: DatosAvisos): (Paragraph | Table)[] {
     width: { size: CONTENT, type: WidthType.DXA },
     columnWidths: [1500, 3404, 2000, 1600],
     rows: [
-      new TableRow({ tableHeader: true, children: [celda('Hallazgo', 1500, { header: true }), celda('Requisito(s)', 3404, { header: true }), celda('Plazo de corrección', 2000, { header: true }), celda('Resultado', 1600, { header: true })] }),
+      new TableRow({ tableHeader: true, children: [celda('Hallazgo', 1500, { header: true }), celda('Requisito(s)', 3404, { header: true }), celda('Plazo de corrección', 2000, { header: true }), celda(d.modo === 'plazo' ? 'Vence' : 'Resultado', 1600, { header: true })] }),
       ...av.hallazgos.map((h) => new TableRow({ cantSplit: true, children: [
         celda(`${h.codigo} #${h.correlativo}\n${h.tipo} · ${h.nivel}`, 1500),
         celda(h.requisitos.join('\n') || '—', 3404),
         celda(`${fecha(h.inicioPlazo)} al ${fecha(h.finPlazo)}`, 2000),
-        celda(h.sinTratamiento ? 'Sin tratamiento' : 'No eficaz', 1600),
+        celda(d.modo === 'plazo' ? fecha(h.finPlazo) : h.sinTratamiento ? 'Sin tratamiento' : 'No eficaz', 1600),
       ] })),
     ],
   });
@@ -449,7 +451,8 @@ function seccionArea(av: AvisoArea, d: DatosAvisos): (Paragraph | Table)[] {
     ];
   });
 
-  const conclusion = `Habiéndose verificado que las acciones del área no eliminaron la causa de ${varias ? `los ${n} hallazgos indicados` : 'el hallazgo indicado'}, se otorgó${varias ? ' a cada uno' : ''} un plazo de ${d.diasHabiles} días hábiles para corregir y dar solución. Vencido dicho plazo sin una verificación eficaz, ${varias ? 'los hallazgos se cierran' : 'el hallazgo se cierra'} como NO EFICAZ (o sin tratamiento, cuando el área no registró acciones) y se ${varias ? 'declaran' : 'declara'} NO CONFORMIDAD REINCIDENTE. En la próxima auditoría del área se levantará una No Conformidad contra la cláusula 10.2 (No conformidad y acción correctiva) de las normas aplicables, y se verificará nuevamente su tratamiento.`;
+  const conclusionPlazo = `La verificación de eficacia constató que las acciones del área no eliminaron la causa de ${varias ? `los ${n} hallazgos indicados` : 'el hallazgo indicado'}. Se otorga${varias ? ' a cada uno' : ''} un plazo de ${d.diasHabiles} días hábiles, contados desde la fecha de verificación, para corregir y dar solución, registrando una nueva acción correctiva con su responsable y fecha de implementación. Si al vencer el plazo no existe una verificación eficaz, ${varias ? 'los hallazgos se cerrarán' : 'el hallazgo se cerrará'} como NO EFICAZ y se ${varias ? 'declararán' : 'declarará'} NO CONFORMIDAD REINCIDENTE, levantándose una No Conformidad contra la cláusula 10.2 (No conformidad y acción correctiva) en la próxima auditoría del área.`;
+  const conclusionReinc = `Habiéndose verificado que las acciones del área no eliminaron la causa de ${varias ? `los ${n} hallazgos indicados` : 'el hallazgo indicado'}, se otorgó${varias ? ' a cada uno' : ''} un plazo de ${d.diasHabiles} días hábiles para corregir y dar solución. Vencido dicho plazo sin una verificación eficaz, ${varias ? 'los hallazgos se cierran' : 'el hallazgo se cierra'} como NO EFICAZ (o sin tratamiento, cuando el área no registró acciones) y se ${varias ? 'declaran' : 'declara'} NO CONFORMIDAD REINCIDENTE. En la próxima auditoría del área se levantará una No Conformidad contra la cláusula 10.2 (No conformidad y acción correctiva) de las normas aplicables, y se verificará nuevamente su tratamiento.`;
   const firmaImg = imagenFirma(d.auditorLider, 48);
 
   return [
@@ -457,13 +460,17 @@ function seccionArea(av: AvisoArea, d: DatosAvisos): (Paragraph | Table)[] {
     new Paragraph({ spacing: { after: 160 }, children: [new TextRun({ text: `Señor(a) ${av.encargado || 'encargado(a) del área'}`, font: FONT })] }),
     new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: `Área ${av.area} · ${av.sucursal}`, bold: true, font: FONT })] }),
     new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: varias
-      ? `Por medio del presente se informa el cierre del seguimiento de ${n} hallazgos de auditoría interna del área ${av.area} (${listado}) y su condición de reincidentes.`
-      : `Por medio del presente se informa el cierre del seguimiento del hallazgo ${listado} de auditoría interna del área ${av.area} y su condición de reincidente.`, font: FONT })] }),
+      ? (d.modo === 'plazo'
+        ? `Por medio del presente se informa que ${n} hallazgos de auditoría interna del área ${av.area} (${listado}) fueron verificados como NO EFICACES y se otorga un plazo de corrección.`
+        : `Por medio del presente se informa el cierre del seguimiento de ${n} hallazgos de auditoría interna del área ${av.area} (${listado}) y su condición de reincidentes.`)
+      : (d.modo === 'plazo'
+        ? `Por medio del presente se informa que el hallazgo ${listado} de auditoría interna del área ${av.area} fue verificado como NO EFICAZ y se otorga un plazo de corrección.`
+        : `Por medio del presente se informa el cierre del seguimiento del hallazgo ${listado} de auditoría interna del área ${av.area} y su condición de reincidente.`), font: FONT })] }),
     titulo('1. Resumen'),
     resumen,
     ...detalle,
-    titulo(`${n + 2}. Conclusión`),
-    ...parrafos(conclusion),
+    titulo(`${n + 2}. ${d.modo === 'plazo' ? 'Plazo de corrección' : 'Conclusión'}`),
+    ...parrafos(d.modo === 'plazo' ? conclusionPlazo : conclusionReinc),
     firmaImg ? new Paragraph({ spacing: { before: 360 }, alignment: AlignmentType.CENTER, keepNext: true, children: [firmaImg] }) : new Paragraph({ spacing: { before: 720 }, keepNext: true, children: [] }),
     new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, children: [new TextRun({ text: '______________________________', font: FONT })] }),
     new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, children: [new TextRun({ text: d.auditorLider, bold: true, font: FONT })] }),
@@ -486,7 +493,7 @@ export function construirAvisoReincidencia(d: DatosAvisos, logo: Uint8Array | nu
           new TableRow({
             children: [
               new TableCell({ borders: bordes, width: { size: 1600, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: logo ? [new ImageRun({ type: 'png', data: logo, transformation: { width: 60, height: 60 } })] : [new TextRun({ text: 'FMA', bold: true, font: FONT })] })] }),
-              new TableCell({ borders: bordes, width: { size: 4904, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'AVISO DE NO CONFORMIDAD REINCIDENTE', bold: true, font: FONT, size: 26 })] })] }),
+              new TableCell({ borders: bordes, width: { size: 4904, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: d.modo === 'plazo' ? 'NOTIFICACIÓN DE PLAZO DE CORRECCIÓN' : 'AVISO DE NO CONFORMIDAD REINCIDENTE', bold: true, font: FONT, size: 26 })] })] }),
               new TableCell({ borders: bordes, width: { size: 2000, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: `Emitido ${fecha(d.fechaEmision)}`, font: FONT, size: 18 })] })] }),
             ],
           }),
@@ -497,7 +504,7 @@ export function construirAvisoReincidencia(d: DatosAvisos, logo: Uint8Array | nu
   const total = d.areas.reduce((a, x) => a + x.hallazgos.length, 0);
   return new Document({
     creator: 'FMA AuditoriAPP',
-    title: `Aviso de NC reincidente (${total})`,
+    title: d.modo === 'plazo' ? `Notificación de plazo de corrección (${total})` : `Aviso de NC reincidente (${total})`,
     styles: { default: { document: { run: { font: FONT, size: 20 } } } },
     // Una sección por área: cada carta parte en una página nueva y se puede imprimir o enviar por separado
     sections: d.areas.map((av) => ({

@@ -63,8 +63,7 @@ export async function descargarPlanPdf(p: DatosPlanPdf) {
 export async function descargarAvisoReincidencia(d: DatosAvisos) {
   const doc = construirAvisoReincidencia(d, await cargarLogo());
   const total = d.areas.reduce((a, x) => a + x.hallazgos.length, 0);
-  const nombre = d.areas.length === 1
-    ? `Aviso NC reincidente - ${d.areas[0].area} ${d.areas[0].sucursal} (${total}).docx`
-    : `Avisos NC reincidentes - ${d.areas.length} areas (${total}).docx`;
+  const tipo = d.modo === 'plazo' ? 'Notificacion plazo de correccion' : 'Aviso NC reincidente';
+  const nombre = d.areas.length === 1 ? `${tipo} - ${d.areas[0].area} ${d.areas[0].sucursal} (${total}).docx` : `${tipo} - ${d.areas.length} areas (${total}).docx`;
   descargarBlob(await Packer.toBlob(doc), nombre);
 }

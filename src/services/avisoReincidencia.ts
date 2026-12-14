@@ -38,7 +38,7 @@ function ncDe(h: Hallazgo, m: Mapa): NcReincidente {
 }
 
 /** Descarga un solo Word con una carta por área. Si lo descarga un gestor, deja constancia en cada hallazgo. */
-export async function descargarAvisos(hs: Hallazgo[], m: Mapa, u: Usuario) {
+export async function descargarAvisos(hs: Hallazgo[], m: Mapa, u: Usuario, modo: 'reincidencia' | 'plazo' = 'reincidencia') {
   const porArea = new Map<string, Hallazgo[]>();
   hs.forEach((h) => porArea.set(h.areaId, [...(porArea.get(h.areaId) ?? []), h]));
   const areas: AvisoArea[] = [...porArea.entries()]
@@ -60,6 +60,7 @@ export async function descargarAvisos(hs: Hallazgo[], m: Mapa, u: Usuario) {
     auditorLider: lider ? m.auditores[lider.auditorLiderId]?.nombre ?? '—' : '—',
     emitidoPor: u.nombre,
     fechaEmision: hoyISO(),
+    modo,
   });
-  if (esGestor(u.rol)) await Promise.all(hs.filter((h) => !h.avisoReincidencia).map((h) => marcarAvisoReincidencia(u, h.id).catch(() => undefined)));
+  if (modo === 'reincidencia' && esGestor(u.rol)) await Promise.all(hs.filter((h) => !h.avisoReincidencia).map((h) => marcarAvisoReincidencia(u, h.id).catch(() => undefined)));
 }
