@@ -66,6 +66,20 @@ export const ESTADOS_HALLAZGO: Record<EstadoHallazgo, string> = {
   no_tratada: 'No tratada',
   en_seguimiento: 'En seguimiento',
   tratada: 'Tratada',
+  no_eficaz: 'Cerrada · no eficaz',
+  sin_tratamiento: 'Cerrada · sin tratamiento',
+};
+
+/** Orden de los estados en gráficos, filtros y reportes. */
+export const ORDEN_ESTADOS: EstadoHallazgo[] = ['no_tratada', 'en_seguimiento', 'tratada', 'no_eficaz', 'sin_tratamiento'];
+/** Colores de estado para PDF/Excel (hex) y pantalla (variables). */
+export const COLOR_ESTADO_HEX: Record<EstadoHallazgo, string> = { no_tratada: '#d03b3b', en_seguimiento: '#fab219', tratada: '#0ca30c', no_eficaz: '#8a1c1c', sin_tratamiento: '#6b7280' };
+export const COLOR_ESTADO: Record<EstadoHallazgo, string> = {
+  no_tratada: 'var(--viz-critical)',
+  en_seguimiento: 'var(--viz-warning)',
+  tratada: 'var(--viz-good)',
+  no_eficaz: 'color-mix(in srgb, var(--viz-critical) 55%, #3b0a0a)',
+  sin_tratamiento: 'var(--viz-muted)',
 };
 
 export const RESULTADOS_CHECKLIST: Record<ResultadoChecklist, string> = {

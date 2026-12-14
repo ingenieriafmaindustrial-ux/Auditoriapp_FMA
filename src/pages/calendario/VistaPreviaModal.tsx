@@ -11,6 +11,7 @@ import { diasHasta, fmtFecha } from '../../lib/dates';
 import { errorMensaje } from '../../lib/utils';
 import { cancelarPrograma, eliminarPrograma, marcarRealizado } from '../../services/programa';
 import { hoyISO } from '../../lib/dates';
+import { estaCerrado } from '../../domain/hallazgoReglas';
 
 function Bloque({ titulo, icono, children }: { titulo: string; icono: ReactNode; children: ReactNode }) {
   return (
@@ -50,7 +51,7 @@ export function VistaPreviaModal({ evento, onClose, onCrear, onEditar, onPlanPdf
   const hsAnt = anterior ? hallazgos.filter((h) => h.auditoriaId === anterior.id && !h.anulado) : [];
   const esEficacia = e.tipo === 'eficacia';
   // Eficacia: todos los hallazgos del año del área (NC y OM) que esperan su medición; resto: NC abiertas del área
-  const pendientes = hallazgos.filter((h) => h.areaId === e.areaId && !h.anulado && h.estado !== 'tratada' && (esEficacia ? h.anio === e.anio : h.tipo === 'NC'));
+  const pendientes = hallazgos.filter((h) => h.areaId === e.areaId && !h.anulado && !estaCerrado(h) && (esEficacia ? h.anio === e.anio : h.tipo === 'NC'));
   const totalAnio = esEficacia ? hallazgos.filter((h) => h.areaId === e.areaId && !h.anulado && h.anio === e.anio).length : 0;
   const maxLista = esEficacia ? 10 : 4;
   const puntos = area?.plan ?? [];

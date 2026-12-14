@@ -31,6 +31,7 @@ import { SalaAuditoria } from '../../components/shared/SalaAuditoria';
 import { usePresencia } from '../../services/presencia';
 import type { Aprobacion, EditandoEn, EstadoAuditoria, InformeSnapshot, RevisionDoc } from '../../types';
 import { edicionDe, versionNorma } from '../../domain/edicion';
+import { estaCerrado } from '../../domain/hallazgoReglas';
 
 const ETAPAS: { key: Exclude<EstadoAuditoria, 'anulada'>; label: string }[] = [
   { key: 'planificada', label: 'Planificada' },
@@ -573,7 +574,7 @@ export default function AuditoriaDetailPage() {
                   <p className="flex items-center gap-2 text-sm text-zinc-700"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Informe aprobado y emitido (<b>v{a.informeVersion}</b>). El seguimiento de los hallazgos continúa.</p>
                   {puedeEmitir && <Button icon={<Stamp className="h-4 w-4" />} onClick={() => setEmitir(true)}>Emitir nueva versión</Button>}
                   {(() => {
-                    const ncSinPlazo = hs.filter((h) => h.tipo === 'NC' && !h.anulado && !h.fechaLimite && h.estado !== 'tratada').length;
+                    const ncSinPlazo = hs.filter((h) => h.tipo === 'NC' && !h.anulado && !h.fechaLimite && !estaCerrado(h)).length;
                     if (!ncSinPlazo || !esGestor(u.rol)) return null;
                     return (
                       <Alerta tipo="warn">

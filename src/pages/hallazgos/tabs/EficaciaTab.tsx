@@ -7,7 +7,7 @@ import { useUsuario } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { fmtFecha, hoyISO } from '../../../lib/dates';
 import { cn, errorMensaje } from '../../../lib/utils';
-import { validarVerificacion } from '../../../domain/hallazgoReglas';
+import { validarVerificacion, estaCerrado } from '../../../domain/hallazgoReglas';
 import { agregarVerificacion } from '../../../services/hallazgos';
 import { marcarRealizado } from '../../../services/programa';
 import { tipoDe } from '../../../domain/programa';
@@ -27,7 +27,7 @@ export default function EficaciaTab({ h, editable, terminar, onRegistrada }: { h
   const [loading, setLoading] = useState(false);
 
   const verifs = [...h.verificaciones].sort((a, b) => (a.creadoEn < b.creadoEn ? 1 : -1));
-  const puedeVerificar = editable && h.estado !== 'tratada' && !(h.tipo === 'OM' && h.cierreSinAccion);
+  const puedeVerificar = editable && !estaCerrado(h) && !(h.tipo === 'OM' && h.cierreSinAccion);
   // Medición de eficacia programada para el área en el año del hallazgo (Calendario)
   const revision = programa.find((p) => tipoDe(p) === 'eficacia' && !p.cancelado && p.areaId === h.areaId && p.anio === h.anio) ?? null;
   const opcionesAuditoria = auditorias.filter((a) => a.id === h.auditoriaId || (a.auditoriaAnteriorId === h.auditoriaId && a.estado !== 'anulada'));
@@ -37,6 +37,7 @@ export default function EficaciaTab({ h, editable, terminar, onRegistrada }: { h
     if (!resultado) e.push('Seleccione el resultado: eficaz o no eficaz.');
     setErrores(e);
     if (e.length || !resultado) return;
+    if (resultado === 'no_eficaz' && !window.confirm(`Se cerrará el seguimiento como ${h.acciones.length ? 'NO EFICAZ' : 'SIN TRATAMIENTO (el área no registró acciones)'}. Quedará pendiente para la próxima auditoría del área. ¿Confirmas?`)) return;
     setLoading(true);
     try {
       await agregarVerificacion(u, h.id, { fecha, resultado, analisis: analisis.trim(), auditoriaId, auditorId: u.auditorId });
@@ -47,7 +48,7 @@ export default function EficaciaTab({ h, editable, terminar, onRegistrada }: { h
       // Si con esta verificación el área no deja hallazgos sin revisar en la ventana, la revisión programada queda realizada
       if (revision && !revision.realizadoEn && esGestor(u.rol)) {
         const desde = ventanaEficacia(h.anio).desde;
-        const faltan = hallazgos.filter((x) => x.id !== h.id && x.areaId === h.areaId && x.anio === h.anio && !x.anulado && x.estado !== 'tratada' && !x.verificaciones.some((v) => v.fecha >= desde));
+        const faltan = hallazgos.filter((x) => x.id !== h.id && x.areaId === h.areaId && x.anio === h.anio && !x.anulado && !estaCerrado(x) && !x.verificaciones.some((v) => v.fecha >= desde));
         if (!faltan.length) await marcarRealizado(revision, fecha).then(() => notify('Medición de eficacia del área marcada como realizada')).catch(() => undefined);
       }
     } catch (err) {

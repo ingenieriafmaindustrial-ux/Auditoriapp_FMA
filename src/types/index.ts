@@ -11,7 +11,8 @@ export type Norma = 'ISO 9001' | 'ISO 14001' | 'ISO 45001';
 export type TipoHallazgo = 'NC' | 'OM';
 export type Nivel = 'BAJA' | 'MEDIA' | 'ALTA';
 export type EstadoAuditoria = 'planificada' | 'en_ejecucion' | 'en_revision' | 'cerrada' | 'anulada';
-export type EstadoHallazgo = 'no_tratada' | 'en_seguimiento' | 'tratada';
+/** Cierre del ciclo (v1.3.0): EFICAZ → tratada; NO EFICAZ → no_eficaz (con acciones) o sin_tratamiento (el área nunca registró acciones). */
+export type EstadoHallazgo = 'no_tratada' | 'en_seguimiento' | 'tratada' | 'no_eficaz' | 'sin_tratamiento';
 export type ResultadoChecklist = 'pendiente' | 'conforme' | 'NC' | 'OM' | 'no_aplica';
 export type MetodoCausa = '5porques' | 'ishikawa' | 'otro';
 export type ResultadoEficacia = 'eficaz' | 'no_eficaz';

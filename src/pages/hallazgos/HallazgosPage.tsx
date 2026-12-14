@@ -7,7 +7,7 @@ import { EstadoHallazgoBadge, NivelBadge, PlazoBadge, TipoBadge } from '../../co
 import { useData } from '../../context/DataContext';
 import { aniosDisponibles, anioActual } from '../../lib/dates';
 import { cn, normalizar } from '../../lib/utils';
-import { semaforoPlazo } from '../../domain/hallazgoReglas';
+import { semaforoPlazo, estaCerrado } from '../../domain/hallazgoReglas';
 import type { Hallazgo } from '../../types';
 
 const POR_GRUPO = 15;
@@ -16,7 +16,7 @@ const POR_GRUPO = 15;
 function prioridad(h: Hallazgo) {
   if (h.anulado) return 5;
   if (semaforoPlazo(h) === 'vencido') return 0;
-  return { no_tratada: 1, en_seguimiento: 2, tratada: 4 }[h.estado];
+  return { no_tratada: 1, en_seguimiento: 2, tratada: 4, no_eficaz: 3, sin_tratamiento: 3 }[h.estado] ?? 4;
 }
 
 interface Grupo {
@@ -34,7 +34,7 @@ export default function HallazgosPage() {
   const nav = useNavigate();
   const { hallazgos, sucursales, mapa, cargando } = useData();
   const [anio, setAnio] = useState(String(anioActual()));
-  const [vista, setVista] = useState<'abiertos' | 'vencidos' | 'tratados' | 'todos'>('abiertos');
+  const [vista, setVista] = useState<'abiertos' | 'vencidos' | 'cerrados' | 'todos'>('abiertos');
   const [tipo, setTipo] = useState('');
   const [sucursal, setSucursal] = useState('');
   const [q, setQ] = useState('');
@@ -47,9 +47,9 @@ export default function HallazgosPage() {
     const nq = normalizar(q);
     const lista = hallazgos.filter((h) => {
       if (anio !== 'todos' && h.anio !== Number(anio)) return false;
-      if (vista === 'abiertos' && (h.anulado || h.estado === 'tratada')) return false;
+      if (vista === 'abiertos' && (h.anulado || estaCerrado(h))) return false;
       if (vista === 'vencidos' && semaforoPlazo(h) !== 'vencido') return false;
-      if (vista === 'tratados' && (h.anulado || h.estado !== 'tratada')) return false;
+      if (vista === 'cerrados' && (h.anulado || !estaCerrado(h))) return false;
       if (tipo && h.tipo !== tipo) return false;
       const suc = mapa.areas[h.areaId]?.sucursalId ?? h.sucursalId;
       if (sucursal && suc !== sucursal) return false;
@@ -61,7 +61,7 @@ export default function HallazgosPage() {
     return [...porArea.entries()]
       .map(([areaId, items]) => {
         const ar = mapa.areas[areaId];
-        const abiertos = items.filter((h) => !h.anulado && h.estado !== 'tratada');
+        const abiertos = items.filter((h) => !h.anulado && !estaCerrado(h));
         return {
           id: areaId,
           area: ar?.nombre ?? 'Área sin catálogo',
@@ -97,9 +97,9 @@ export default function HallazgosPage() {
       <div className="mb-4 space-y-3 rounded-b-xl border border-t-0 border-zinc-300 bg-surface p-3 sm:p-4">
         <div className="flex flex-wrap gap-1.5">
           {([
-            ['abiertos', 'Abiertos', baseAnio.filter((h) => !h.anulado && h.estado !== 'tratada').length],
+            ['abiertos', 'Abiertos', baseAnio.filter((h) => !h.anulado && !estaCerrado(h)).length],
             ['vencidos', 'Vencidos', baseAnio.filter((h) => semaforoPlazo(h) === 'vencido').length],
-            ['tratados', 'Tratados', baseAnio.filter((h) => !h.anulado && h.estado === 'tratada').length],
+            ['cerrados', 'Cerrados', baseAnio.filter((h) => !h.anulado && estaCerrado(h)).length],
             ['todos', 'Todos', baseAnio.length],
           ] as const).map(([k, l, n]) => (
             <button key={k} type="button" onClick={() => setVista(k)} className={cn('chip', vista === k && '!border-panel !bg-panel !text-white')}>

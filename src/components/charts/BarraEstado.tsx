@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Clock3 } from 'lucide-react';
+import { AlertCircle, Ban, CheckCircle2, Clock3, XCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 export interface SegmentoEstado {
@@ -13,6 +13,8 @@ export const iconosEstado = {
   no_tratada: <AlertCircle className="h-3.5 w-3.5" style={{ color: 'var(--viz-critical)' }} />,
   en_seguimiento: <Clock3 className="h-3.5 w-3.5" style={{ color: 'var(--viz-warning)' }} />,
   tratada: <CheckCircle2 className="h-3.5 w-3.5" style={{ color: 'var(--viz-good)' }} />,
+  no_eficaz: <XCircle className="h-3.5 w-3.5" style={{ color: 'color-mix(in srgb, var(--viz-critical) 55%, #3b0a0a)' }} />,
+  sin_tratamiento: <Ban className="h-3.5 w-3.5" style={{ color: 'var(--viz-muted)' }} />,
 };
 
 /** Barra 100% de estados (colores de estado reservados + ícono + etiqueta: nunca solo color). */

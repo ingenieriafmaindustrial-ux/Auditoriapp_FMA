@@ -7,6 +7,7 @@ import { esAdminTI, esGestor } from '../domain/permisos';
 import { useUsuario } from './AuthContext';
 import { fijarFirmas, type FirmaDoc } from '../lib/firmas';
 import type { Area, Auditor, Auditoria, ErrorRegistrado, Hallazgo, InfoRespaldo, ProgramaItem, ReporteProblema, Requisito, Sucursal, Usuario } from '../types';
+import { calcularEstado } from '../domain/hallazgoReglas';
 
 /**
  * Suscripciones globales en tiempo real (volumen bajo: decenas/cientos de documentos).
@@ -121,7 +122,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       requisitos: [...requisitos].sort((a, b) => a.orden - b.orden),
       usuarios: ord(usuarios),
       auditorias: [...auditorias].sort((a, b) => b.anio - a.anio || b.numero - a.numero),
-      hallazgos: [...hallazgos].sort((a, b) => (a.creadoEn < b.creadoEn ? 1 : -1)),
+      // El estado se recalcula al leer: así los hallazgos guardados con la regla anterior quedan al día (v1.3.0)
+      hallazgos: hallazgos.map((h) => ({ ...h, estado: calcularEstado(h) })).sort((a, b) => (a.creadoEn < b.creadoEn ? 1 : -1)),
       programa: [...programa].sort((a, b) => a.fecha.localeCompare(b.fecha)),
       firmas,
       soporte: {

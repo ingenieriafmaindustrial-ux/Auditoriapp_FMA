@@ -20,9 +20,10 @@ import { TIPO_PROGRAMA, asignadoA, construirEventos } from '../domain/programa';
 import { InformeAnualModal } from './informes/InformeAnualModal';
 import { useData } from '../context/DataContext';
 import { useUsuario } from '../context/AuthContext';
-import { semaforoPlazo } from '../domain/hallazgoReglas';
+import { semaforoPlazo, estaCerrado } from '../domain/hallazgoReglas';
 import { aniosDisponibles, anioActual, ANIO_INICIO, diasHasta, fmtFecha, hoyISO } from '../lib/dates';
 import type { EstadoHallazgo, Hallazgo, TipoHallazgo } from '../types';
+import { ORDEN_ESTADOS, ESTADOS_HALLAZGO, COLOR_ESTADO } from '../lib/constants';
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 /** Período de auditorías: marzo a diciembre (enero y febrero quedan fuera del gráfico mensual). */
@@ -84,7 +85,7 @@ export default function DashboardPage() {
     const hs = porTipo.filter((h) => !estado || h.estado === estado);
     const auds = auditorias.filter((a) => a.estado !== 'anulada' && (!sucursal || a.sucursalId === sucursal) && (anio === null || a.anio === anio) && (!area || a.areaId === area));
 
-    const estados = (['no_tratada', 'en_seguimiento', 'tratada'] as EstadoHallazgo[]).map((e) => porTipo.filter((h) => h.estado === e).length);
+    const estados = ORDEN_ESTADOS.map((e) => porTipo.filter((h) => h.estado === e).length);
     const baseSinArea = hallazgos.filter((h) => !h.anulado && (anio === null || h.anio === anio) && (!tipo || h.tipo === tipo) && (!estado || h.estado === estado));
     // Por área, separado por sucursal (columnas NC/OM como el gráfico mensual). Ignora el filtro de área para dar contexto.
     const porAreaSucursal = [
@@ -105,7 +106,7 @@ export default function DashboardPage() {
     // Por sucursal: ignora su propio filtro (y el de área) para comparar ambas sedes
     const porSucursal = sucursales.map((s) => {
       const del = baseSinArea.filter((h) => sucDe(h) === s.id);
-      return { id: s.id, label: s.nombre, nc: del.filter((h) => h.tipo === 'NC').length, om: del.filter((h) => h.tipo === 'OM').length, abiertos: del.filter((h) => h.estado !== 'tratada').length, valor: del.length };
+      return { id: s.id, label: s.nombre, nc: del.filter((h) => h.tipo === 'NC').length, om: del.filter((h) => h.tipo === 'OM').length, abiertos: del.filter((h) => !estaCerrado(h)).length, valor: del.length };
     });
     const nivel = (['BAJA', 'MEDIA', 'ALTA'] as const).map((n) => ({ key: n, label: n.charAt(0) + n.slice(1).toLowerCase(), valor: hs.filter((h) => h.nivel === n).length }));
     const nTipo = { NC: porTipo.filter((h) => h.tipo === 'NC').length, OM: porTipo.filter((h) => h.tipo === 'OM').length };
@@ -133,7 +134,7 @@ export default function DashboardPage() {
       const del = sid ? baseSinArea.filter((h) => sucDe(h) === sid) : [];
       const audsS = sid ? auditorias.filter((a) => a.estado !== 'anulada' && a.sucursalId === sid && (anio === null || a.anio === anio)).length : 0;
       const trat = del.filter((h) => h.estado === 'tratada').length;
-      return { auds: audsS, total: del.length, nc: del.filter((h) => h.tipo === 'NC').length, om: del.filter((h) => h.tipo === 'OM').length, pend: del.length - trat, pct: del.length ? Math.round((trat / del.length) * 100) : 0 };
+      return { auds: audsS, total: del.length, nc: del.filter((h) => h.tipo === 'NC').length, om: del.filter((h) => h.tipo === 'OM').length, pend: del.filter((h) => !estaCerrado(h)).length, pct: del.length ? Math.round((trat / del.length) * 100) : 0 };
     };
     const ma = metricas(sa?.id);
     const mb = metricas(sb?.id);
@@ -212,7 +213,7 @@ export default function DashboardPage() {
       ],
     };
 
-    const abiertos = hallazgos.filter((h) => !h.anulado && enSuc(h) && h.tipo === 'NC' && h.estado !== 'tratada' && (!area || h.areaId === area) && (!tipo || h.tipo === tipo));
+    const abiertos = hallazgos.filter((h) => !h.anulado && enSuc(h) && h.tipo === 'NC' && !estaCerrado(h) && (!area || h.areaId === area) && (!tipo || h.tipo === tipo));
     return {
       crecimiento,
       aniosComp,
@@ -229,8 +230,8 @@ export default function DashboardPage() {
       porSucursal,
       nivel,
       nTipo,
-      ncPend: porTipo.filter((h) => h.tipo === 'NC' && h.estado !== 'tratada').length,
-      omPend: porTipo.filter((h) => h.tipo === 'OM' && h.estado !== 'tratada').length,
+      ncPend: porTipo.filter((h) => h.tipo === 'NC' && !estaCerrado(h)).length,
+      omPend: porTipo.filter((h) => h.tipo === 'OM' && !estaCerrado(h)).length,
       pctTratados: porTipo.length ? Math.round((estados[2] / porTipo.length) * 100) : 0,
       totalTipo: porTipo.length,
       alertas: [...abiertos.filter((h) => semaforoPlazo(h) === 'vencido'), ...abiertos.filter((h) => semaforoPlazo(h) === 'proximo')],
@@ -318,7 +319,7 @@ export default function DashboardPage() {
           ancho="w-40"
           valor={estado}
           onChange={(v) => setEstado(v as EstadoHallazgo | '')}
-          opciones={[{ v: '', label: 'Todos los estados' }, { v: 'no_tratada', label: 'No tratada' }, { v: 'en_seguimiento', label: 'En seguimiento' }, { v: 'tratada', label: 'Tratada' }]}
+          opciones={[{ v: '', label: 'Todos los estados' }, ...ORDEN_ESTADOS.map((e) => ({ v: e, label: ESTADOS_HALLAZGO[e] }))]}
         />
         {hayFiltros && (
           <button type="button" onClick={limpiar} className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900">
@@ -387,7 +388,7 @@ export default function DashboardPage() {
           <Kpi label="Auditorías" valor={d.auds.length} progreso={d.auds.length ? (cerradas / d.auds.length) * 100 : 0} detalle={`${cerradas} cerradas · ${d.auds.filter((a) => a.estado === 'planificada').length} planificadas`} icon={<ClipboardList className="h-4.5 w-4.5" />} acento="var(--color-brand)" />
           <Kpi label="NC pendientes" valor={d.ncPend} progreso={d.nTipo.NC ? (d.ncPend / d.nTipo.NC) * 100 : 0} detalle={`de ${d.nTipo.NC} no conformidades`} icon={<AlertTriangle className="h-4.5 w-4.5" />} acento="var(--viz-nc)" />
           <Kpi label="OM pendientes" valor={d.omPend} progreso={d.nTipo.OM ? (d.omPend / d.nTipo.OM) * 100 : 0} detalle={`de ${d.nTipo.OM} oportunidades de mejora`} icon={<Layers className="h-4.5 w-4.5" />} acento="var(--viz-om)" />
-          <Kpi label="Hallazgos tratados" valor={d.pctTratados} sufijo="%" progreso={d.pctTratados} detalle={`${d.estados[2]} de ${d.totalTipo} con tratamiento cerrado`} icon={<CheckCircle2 className="h-4.5 w-4.5" />} acento="var(--viz-good)" />
+          <Kpi label="Hallazgos tratados" valor={d.pctTratados} sufijo="%" progreso={d.pctTratados} detalle={`${d.estados[2]} de ${d.totalTipo} verificados eficaces`} icon={<CheckCircle2 className="h-4.5 w-4.5" />} acento="var(--viz-good)" />
         </div>
       </div>
 
@@ -486,9 +487,9 @@ export default function DashboardPage() {
               seleccionado={estado || undefined}
               onSelect={(k) => setEstado(estado === k ? '' : (k as EstadoHallazgo))}
               segmentos={[
-                { key: 'no_tratada', label: 'No tratada', valor: d.estados[0], color: 'var(--viz-critical)', icon: iconosEstado.no_tratada },
-                { key: 'en_seguimiento', label: 'En seguimiento', valor: d.estados[1], color: 'var(--viz-warning)', icon: iconosEstado.en_seguimiento },
-                { key: 'tratada', label: 'Tratada', valor: d.estados[2], color: 'var(--viz-good)', icon: iconosEstado.tratada },
+                ...ORDEN_ESTADOS.map((e, i) => ({ key: e, label: ESTADOS_HALLAZGO[e], valor: d.estados[i], color: COLOR_ESTADO[e], icon: iconosEstado[e] }))
+                  // Los cierres sin eficacia solo aparecen cuando existen
+                  .filter((x, i) => i < 3 || x.valor > 0),
               ]}
             />
           </div>

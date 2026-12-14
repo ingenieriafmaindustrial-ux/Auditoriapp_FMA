@@ -15,7 +15,7 @@ import { useBitacora, useEvidencias } from '../../hooks/useAuditoriaData';
 import { fmtFecha, fmtFechaHora } from '../../lib/dates';
 import { errorMensaje } from '../../lib/utils';
 import { PLAZO_SEGUIMIENTO_DIAS, TIPOS_HALLAZGO } from '../../lib/constants';
-import { plazoEfectivo } from '../../domain/hallazgoReglas';
+import { plazoEfectivo, estaCerrado } from '../../domain/hallazgoReglas';
 import { hallazgoDescripcionEditable, seguimientoEditable } from '../../domain/auditoriaReglas';
 import { esGestor, esLider, puedeTrabajarAuditoria } from '../../domain/permisos';
 import { anularHallazgo, reactivarSeguimiento } from '../../services/hallazgos';
@@ -72,7 +72,8 @@ export default function HallazgoDetailPage() {
   const evidH = evid.data.filter((e) => e.hallazgoId === h.id || (h.checklistItemId && e.checklistItemId === h.checklistItemId));
   // Descripción y cláusulas: solo quien participó en la auditoría. Tratamiento y eficacia: cualquier auditor (apoyo en seguimiento)
   const editDesc = hallazgoDescripcionEditable(a.estado) && !h.anulado && puedeTrabajarAuditoria(u, a);
-  const editSeg = seguimientoEditable(a.estado) && !h.anulado;
+  // Con el seguimiento cerrado (eficaz, no eficaz o sin tratamiento) el tratamiento queda en lectura
+  const editSeg = seguimientoEditable(a.estado) && !h.anulado && !estaCerrado(h);
   const ultVer = [...h.verificaciones].sort((x, y) => (x.creadoEn < y.creadoEn ? 1 : -1))[0];
   const primeraImpl = h.acciones.map((x) => x.fechaImplementacion).filter(Boolean).sort()[0] ?? null;
   const ic = 'h-4 w-4';
@@ -112,7 +113,7 @@ export default function HallazgoDetailPage() {
               pasos={[
                 { label: 'Detección', fecha: h.fechaDeteccion, ok: true },
                 { label: 'Implementación', fecha: primeraImpl, ok: !!primeraImpl },
-                { label: 'Verificación', fecha: ultVer?.fecha ?? null, ok: h.estado === 'tratada' },
+                { label: 'Verificación', fecha: ultVer?.fecha ?? null, ok: estaCerrado(h) },
               ]}
             />
             <div className="grid gap-4 sm:grid-cols-2">

@@ -3,6 +3,7 @@ import { fmtFecha, fmtFechaHora } from '../../lib/dates';
 import type { InformeSnapshot, RevisionDoc } from '../../types';
 import { firmaDe, ordenEquipo } from '../../lib/firmas';
 import { EDICION_14001_DEFECTO, versionNorma } from '../../domain/edicion';
+import { ESTADOS_HALLAZGO } from '../../lib/constants';
 
 export const ETIQUETA_REVISION: Record<RevisionDoc['tipo'], string> = {
   envio: 'Enviada a revisión',
@@ -23,7 +24,7 @@ function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) 
 
 /** Vista del informe con la estructura de la plantilla v11/2026. */
 export function VistaInforme({ s }: { s: InformeSnapshot }) {
-  const est: Record<string, string> = { no_tratada: 'No tratada', en_seguimiento: 'En seguimiento', tratada: 'Tratada' };
+  const est: Record<string, string> = ESTADOS_HALLAZGO;
   return (
     <div className="mx-auto max-w-4xl rounded-lg border border-zinc-300 bg-surface p-4 text-sm sm:p-8">
       <div className="grid grid-cols-[64px_1fr_auto] items-center gap-3 border border-zinc-400 p-2">

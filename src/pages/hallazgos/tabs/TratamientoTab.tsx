@@ -6,7 +6,7 @@ import { useUsuario } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { fmtFecha, fmtFechaHora, hoyISO } from '../../../lib/dates';
 import { errorMensaje } from '../../../lib/utils';
-import { advertenciasTratamiento, plazoEfectivo, requiereNuevaAccion, validarAccion } from '../../../domain/hallazgoReglas';
+import { advertenciasTratamiento, cerradoSinEficacia, plazoEfectivo, validarAccion } from '../../../domain/hallazgoReglas';
 import { esGestor } from '../../../domain/permisos';
 import { cerrarOMSinAccion, eliminarAccion, guardarAccion, guardarTratamiento, reabrirOM } from '../../../services/hallazgos';
 import type { Accion, AnalisisCausa, Hallazgo } from '../../../types';
@@ -72,7 +72,7 @@ export default function TratamientoTab({ h, editable, vista, onDirty }: { h: Hal
 
   return (
     <div className="space-y-4">
-      {verAcciones && requiereNuevaAccion(h) && <Alerta tipo="error">La última verificación fue <b>NO EFICAZ</b>: registra una nueva acción correctiva (RN-07).</Alerta>}
+      {verAcciones && cerradoSinEficacia(h) && <Alerta tipo="error">Seguimiento cerrado como <b>{h.estado === 'no_eficaz' ? 'NO EFICAZ' : 'SIN TRATAMIENTO'}</b>. Se volverá a verificar en la próxima auditoría del área.</Alerta>}
 
       {verAcciones && h.tipo === 'OM' && h.cierreSinAccion && (
         <Alerta tipo="info">

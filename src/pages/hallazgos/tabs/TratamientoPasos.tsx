@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, XCircle } from 'lucide-react';
 import { Button } from '../../../components/ui';
 import { cn } from '../../../lib/utils';
 import TratamientoTab from './TratamientoTab';
 import EficaciaTab from './EficaciaTab';
 import type { Hallazgo } from '../../../types';
+import { estaCerrado } from '../../../domain/hallazgoReglas';
 
 type Paso = 1 | 2 | 3;
 
@@ -16,7 +17,7 @@ export default function TratamientoPasos({ h, editable }: { h: Hallazgo; editabl
   const nc = h.tipo === 'NC';
   const baseOk = !!h.correccion.trim() && !!h.analisisCausa?.causaRaiz?.trim();
   const accionesOk = h.acciones.length > 0 || (!nc && !!h.cierreSinAccion);
-  const terminado = h.estado === 'tratada';
+  const terminado = estaCerrado(h);
 
   // Se puede avanzar con los datos ya guardados (o libremente si solo se consulta)
   const puede: Record<Paso, boolean> = {
@@ -59,7 +60,7 @@ export default function TratamientoPasos({ h, editable }: { h: Hallazgo; editabl
                 aria-current={actual ? 'step' : undefined}
                 className={cn(
                   'flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed',
-                  actual ? 'border-panel bg-panel text-white shadow-sm' : p.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100' : 'border-zinc-200 bg-surface text-zinc-500 hover:bg-zinc-50 disabled:opacity-60',
+                  actual ? 'border-panel bg-panel text-white shadow-sm' : p.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100' : 'border-zinc-200 bg-surface text-zinc-500 hover:bg-zinc-50 disabled:opacity-60',
                 )}
               >
                 <span className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold', actual ? 'bg-white text-panel' : p.ok ? 'bg-emerald-600 text-white' : 'bg-zinc-200 text-zinc-600')}>
@@ -76,19 +77,25 @@ export default function TratamientoPasos({ h, editable }: { h: Hallazgo; editabl
       {paso === 2 && <TratamientoTab h={h} editable={editable} vista="acciones" onDirty={onDirty} />}
       {paso === 3 && (
         <>
-          {(terminado || recienTerminado) && (
-            <div className="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
-              <CheckCircle2 className="h-4 w-4 shrink-0" /> <span>Tratamiento terminado: la verificación fue <b>EFICAZ</b> y el hallazgo quedó tratado.</span>
+          {(terminado || recienTerminado) && (h.estado === 'tratada' || (recienTerminado && !terminado) ? (
+            <div className="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+              <CheckCircle2 className="h-4 w-4 shrink-0" /> <span>Seguimiento cerrado: la verificación fue <b>EFICAZ</b> y el hallazgo quedó tratado.</span>
             </div>
-          )}
+          ) : (
+            <div className="flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <XCircle className="h-4 w-4 shrink-0" />
+              <span>
+                Seguimiento cerrado como <b>{h.estado === 'sin_tratamiento' ? 'SIN TRATAMIENTO' : 'NO EFICAZ'}</b>
+                {h.estado === 'sin_tratamiento' ? ' (el área no registró acciones)' : ' (las acciones no eliminaron la causa)'}.
+                Queda pendiente para la próxima auditoría del área; si persiste, levanta una NC nueva con la cláusula 10.2.
+              </span>
+            </div>
+          ))}
           <EficaciaTab
             h={h}
             editable={editable}
             terminar
-            onRegistrada={(r) => {
-              if (r === 'eficaz') setRecienTerminado(true);
-              else setPaso(2); // no eficaz: el área debe definir una nueva acción correctiva
-            }}
+            onRegistrada={(r) => { if (r === 'eficaz') setRecienTerminado(true); }}
           />
         </>
       )}
