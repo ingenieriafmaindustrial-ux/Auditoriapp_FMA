@@ -43,14 +43,10 @@ export function useInformes(auditoriaId: string) {
   return { ...r, data: [...r.data].sort((a, b) => b.version - a.version) };
 }
 
-/** Consulta con filtro de participantes cuando el rol es auditor (requerido por reglas). */
-function scoped(col: string, auditoriaId: string, gestor: boolean, auditorId: string | null) {
-  const base = [where('auditoriaId', '==', auditoriaId)];
-  if (!gestor) {
-    if (!auditorId) return null;
-    base.push(where('participantes', 'array-contains', auditorId));
-  }
-  return query(collection(db, col), ...base);
+/** Evidencias y bitácora de una auditoría: todos los usuarios activos pueden leerlas (v1.2.0). */
+function scoped(col: string, auditoriaId: string, _gestor: boolean, _auditorId: string | null) {
+  void _gestor; void _auditorId;
+  return query(collection(db, col), where('auditoriaId', '==', auditoriaId));
 }
 
 export function useEvidencias(auditoriaId: string) {

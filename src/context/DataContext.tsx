@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { collection, doc, onSnapshot, query, where, type Query } from 'firebase/firestore';
+import { collection, doc, onSnapshot, type Query } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { byId } from '../lib/utils';
 import { COL, listaConId } from '../services/base';
@@ -96,16 +96,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [requisitos, l4] = useLive<Requisito>(collection(db, COL.requisitos), []);
   const [usuarios] = useLive<Usuario>(collection(db, COL.usuarios), []);
 
-  const qAud = gestor
-    ? collection(db, COL.auditorias)
-    : u.auditorId
-      ? query(collection(db, COL.auditorias), where('participantes', 'array-contains', u.auditorId))
-      : null;
-  const qHal = gestor
-    ? collection(db, COL.hallazgos)
-    : u.auditorId
-      ? query(collection(db, COL.hallazgos), where('participantes', 'array-contains', u.auditorId))
-      : null;
+  // v1.2.0: todos los usuarios activos ven todas las auditorías y hallazgos (los auditores apoyan el seguimiento).
+  // Lo que cada uno puede modificar lo siguen controlando los permisos y las reglas de Firestore.
+  const qAud = collection(db, COL.auditorias);
+  const qHal = collection(db, COL.hallazgos);
   const [auditorias, l5] = useLive<Auditoria>(qAud, [scope]);
   const [hallazgos, l6] = useLive<Hallazgo>(qHal, [scope]);
   const [programa] = useLive<ProgramaItem>(collection(db, COL.programa), []);
