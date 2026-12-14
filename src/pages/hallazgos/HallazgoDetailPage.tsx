@@ -17,7 +17,7 @@ import { errorMensaje } from '../../lib/utils';
 import { PLAZO_SEGUIMIENTO_DIAS, TIPOS_HALLAZGO } from '../../lib/constants';
 import { plazoEfectivo } from '../../domain/hallazgoReglas';
 import { hallazgoDescripcionEditable, seguimientoEditable } from '../../domain/auditoriaReglas';
-import { esGestor, esLider } from '../../domain/permisos';
+import { esGestor, esLider, puedeTrabajarAuditoria } from '../../domain/permisos';
 import { anularHallazgo, reactivarSeguimiento } from '../../services/hallazgos';
 import { HallazgoFormModal } from './HallazgoFormModal';
 import TratamientoPasos from './tabs/TratamientoPasos';
@@ -70,7 +70,8 @@ export default function HallazgoDetailPage() {
   if (!h || !a) return <EmptyState title="Hallazgo no encontrado">Puede que no tengas acceso o que no exista.</EmptyState>;
 
   const evidH = evid.data.filter((e) => e.hallazgoId === h.id || (h.checklistItemId && e.checklistItemId === h.checklistItemId));
-  const editDesc = hallazgoDescripcionEditable(a.estado) && !h.anulado;
+  // Descripción y cláusulas: solo quien participó en la auditoría. Tratamiento y eficacia: cualquier auditor (apoyo en seguimiento)
+  const editDesc = hallazgoDescripcionEditable(a.estado) && !h.anulado && puedeTrabajarAuditoria(u, a);
   const editSeg = seguimientoEditable(a.estado) && !h.anulado;
   const ultVer = [...h.verificaciones].sort((x, y) => (x.creadoEn < y.creadoEn ? 1 : -1))[0];
   const primeraImpl = h.acciones.map((x) => x.fechaImplementacion).filter(Boolean).sort()[0] ?? null;

@@ -149,8 +149,10 @@ export default function AuditoriaDetailPage() {
   const activos = hs.filter((h) => !h.anulado);
   const nc = activos.filter((h) => h.tipo === 'NC').length;
   const om = activos.filter((h) => h.tipo === 'OM').length;
-  const editableHallazgos = hallazgoDescripcionEditable(a.estado);
   const gestor = esGestor(u.rol);
+  // Quien no participa en la auditoría la ve en modo lectura (el seguimiento lo hace desde cada hallazgo)
+  const participo = gestor || (!!u.auditorId && a.participantes.includes(u.auditorId));
+  const editableHallazgos = hallazgoDescripcionEditable(a.estado) && participo;
   const anteriores = a.auditoriaAnteriorId ? hallazgos.filter((h) => h.auditoriaId === a.auditoriaAnteriorId && !h.anulado && h.estado !== 'tratada') : [];
   const evidGeneral = evid.data.filter((e) => !e.hallazgoId && !e.checklistItemId);
   const soyLider = !!u.auditorId && u.auditorId === a.auditorLiderId;
@@ -159,7 +161,6 @@ export default function AuditoriaDetailPage() {
   const aprob = a.aprobaciones ?? [];
   const revisiones = a.revisiones ?? [];
   const ultimaRev = revisiones.at(-1);
-  const participo = gestor || (!!u.auditorId && a.participantes.includes(u.auditorId));
   const esRevisor = u.rol === 'auditor_lider' || soyLider;
   const puedeEliminar = puedeEliminarAuditorias(u);
 
@@ -435,7 +436,7 @@ export default function AuditoriaDetailPage() {
                 </button>
               )}
               {!editableHallazgos && a.estado !== 'anulada' && (
-                <p className="text-xs text-zinc-500">Con la auditoría cerrada los hallazgos no se editan; su seguimiento continúa en cada hallazgo.</p>
+                <p className="text-xs text-zinc-500">{participo ? 'Con la auditoría cerrada los hallazgos no se editan; su seguimiento continúa en cada hallazgo.' : 'No participaste en esta auditoría: la ves en modo lectura. El tratamiento y la verificación de eficacia se registran abriendo cada hallazgo.'}</p>
               )}
             </div>
 
@@ -465,7 +466,7 @@ export default function AuditoriaDetailPage() {
               <Textarea
                 rows={4}
                 value={notas}
-                disabled={a.estado === 'anulada' || (!!otroEnNotas && !notasDirty && !editarNotasIgual)}
+                disabled={a.estado === 'anulada' || !participo || (!!otroEnNotas && !notasDirty && !editarNotasIgual)}
                 onFocus={() => setEnNotas(true)}
                 onBlur={() => setEnNotas(false)}
                 onChange={(e) => {
@@ -501,7 +502,7 @@ export default function AuditoriaDetailPage() {
             )}
             <div className="mt-4">
               <span className="label">Fotografías generales (no asociadas a un hallazgo)</span>
-              <EvidenciasPanel auditoria={a} evidencias={evidGeneral} editable={a.estado !== 'anulada'} />
+              <EvidenciasPanel auditoria={a} evidencias={evidGeneral} editable={a.estado !== 'anulada' && participo} />
             </div>
           </Bloque>
 
