@@ -50,7 +50,9 @@ export default function EficaciaTab({ h, editable, corregible = editable, termin
     setErrores(e);
     if (e.length || !resultado) return;
     if (resultado === 'no_eficaz') {
-      const msg = h.estado === 'plazo_correccion'
+      const msg = h.tipo === 'OM'
+        ? 'La oportunidad de mejora se cerrará como NO EFICAZ (las OM no tienen plazo de corrección ni generan reincidencia). ¿Confirmas?'
+        : h.estado === 'plazo_correccion'
         ? 'Segunda verificación NO EFICAZ dentro del plazo de corrección: el seguimiento se cerrará ahora y la NC quedará REINCIDENTE. ¿Confirmas?'
         : `El área tendrá ${DIAS_HABILES_CORRECCION} días hábiles para corregir (hasta el ${fmtFecha(sumarDiasHabiles(fecha, DIAS_HABILES_CORRECCION))}). Si al vencer no hay una verificación EFICAZ, se cerrará como NO EFICAZ y quedará REINCIDENTE. ¿Confirmas?`;
       if (!window.confirm(msg)) return;
@@ -58,7 +60,7 @@ export default function EficaciaTab({ h, editable, corregible = editable, termin
     setLoading(true);
     try {
       await agregarVerificacion(u, h.id, { fecha, resultado, analisis: analisis.trim(), auditoriaId, auditorId: u.auditorId });
-      notify(resultado === 'eficaz' ? 'Verificación registrada: hallazgo tratado' : h.estado === 'plazo_correccion' ? 'NO eficaz: seguimiento cerrado, NC reincidente' : `NO eficaz: plazo de corrección de ${DIAS_HABILES_CORRECCION} días hábiles`);
+      notify(resultado === 'eficaz' ? 'Verificación registrada: hallazgo tratado' : h.tipo === 'OM' ? 'OM cerrada como no eficaz' : h.estado === 'plazo_correccion' ? 'NO eficaz: seguimiento cerrado, NC reincidente' : `NO eficaz: plazo de corrección de ${DIAS_HABILES_CORRECCION} días hábiles`);
       setAnalisis('');
       setResultado(null);
       onRegistrada?.(resultado);
@@ -90,7 +92,7 @@ export default function EficaciaTab({ h, editable, corregible = editable, termin
             )}
           </p>
           {h.acciones.some((a) => !a.implementada) && <div className="mb-3"><Alerta tipo="info">Hay acciones que el área aún no marca como implementadas. Puedes verificar igual: registra en el análisis lo que constataste en terreno.</Alerta></div>}
-          {h.acciones.length === 0 && <div className="mb-3"><Alerta tipo="warn">El área no registró acciones correctivas: solo puedes registrar <b>NO EFICAZ</b>. Se abrirá el plazo de corrección y, si al vencer no hay solución, se cerrará como <b>sin tratamiento</b>.</Alerta></div>}
+          {h.acciones.length === 0 && <div className="mb-3"><Alerta tipo="warn">El área no registró acciones: solo puedes registrar <b>NO EFICAZ</b>. {h.tipo === 'NC' ? <>Se abrirá el plazo de corrección y, si al vencer no hay solución, se cerrará como <b>sin tratamiento</b>.</> : <>La OM se cerrará como <b>sin tratamiento</b>.</>}</Alerta></div>}
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Fecha de verificación">
               <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />

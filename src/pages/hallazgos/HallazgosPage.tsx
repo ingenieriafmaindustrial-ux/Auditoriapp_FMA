@@ -8,7 +8,7 @@ import { EstadoHallazgoBadge, NivelBadge, PlazoBadge, TipoBadge } from '../../co
 import { useData } from '../../context/DataContext';
 import { aniosDisponibles, anioActual } from '../../lib/dates';
 import { cn, normalizar } from '../../lib/utils';
-import { semaforoPlazo, estaCerrado, cerradoSinEficacia } from '../../domain/hallazgoReglas';
+import { semaforoPlazo, estaCerrado, esReincidente } from '../../domain/hallazgoReglas';
 import type { Hallazgo } from '../../types';
 
 const POR_GRUPO = 15;
@@ -85,7 +85,7 @@ export default function HallazgosPage() {
   const estaAbierta = (id: string) => abiertas[id] ?? autoAbrir;
   const todasAbiertas = grupos.length > 0 && grupos.every((g) => estaAbierta(g.id));
   const baseAnio = hallazgos.filter((h) => anio === 'todos' || h.anio === Number(anio));
-  const reincidentes = baseAnio.filter((h) => !h.anulado && !h.historico && cerradoSinEficacia(h));
+  const reincidentes = baseAnio.filter((h) => !h.anulado && !h.historico && esReincidente(h));
   const sinAviso = reincidentes.filter((h) => !h.avisoReincidencia).length;
 
   return (

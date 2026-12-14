@@ -106,11 +106,17 @@ export default function TratamientoPasos({ h, editable, corregible = editable }:
               <span>
                 Seguimiento cerrado como <b>{h.estado === 'sin_tratamiento' ? 'SIN TRATAMIENTO' : 'NO EFICAZ'}</b>
                 {h.estado === 'sin_tratamiento' ? ' (el área no registró acciones)' : ' (las acciones no eliminaron la causa)'}.
-                La NC queda <b>REINCIDENTE</b>: envía el aviso al área y en la próxima auditoría se levanta una NC con la cláusula 10.2.
-                <span className="mt-2 flex flex-wrap items-center gap-2">
-                  <AvisoReincidenciaBoton h={h} size="sm" />
-                  {h.avisoReincidencia && <span className="text-xs">Aviso descargado por {h.avisoReincidencia.usuarioNombre} · {fmtFechaHora(h.avisoReincidencia.fecha)}</span>}
-                </span>
+                {nc ? (
+                  <>
+                    {' '}La NC queda <b>REINCIDENTE</b>: envía el aviso al área y en la próxima auditoría se levanta una NC con la cláusula 10.2.
+                    <span className="mt-2 flex flex-wrap items-center gap-2">
+                      <AvisoReincidenciaBoton h={h} size="sm" />
+                      {h.avisoReincidencia && <span className="text-xs">Aviso descargado por {h.avisoReincidencia.usuarioNombre} · {fmtFechaHora(h.avisoReincidencia.fecha)}</span>}
+                    </span>
+                  </>
+                ) : (
+                  <> Al ser una oportunidad de mejora, no tiene plazo de corrección ni genera reincidencia.</>
+                )}
               </span>
             </div>
           ))}
@@ -121,7 +127,7 @@ export default function TratamientoPasos({ h, editable, corregible = editable }:
             terminar
             onRegistrada={(r) => {
               if (r === 'eficaz') setRecienTerminado(true);
-              else if (!enPlazo) setPaso(2); // 1ª NO EFICAZ: se abre el plazo de corrección → el área define una nueva acción
+              else if (!enPlazo && nc) setPaso(2); // NC, 1ª NO EFICAZ: se abre el plazo de corrección → el área define una nueva acción
             }}
           />
         </>

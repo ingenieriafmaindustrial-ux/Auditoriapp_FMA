@@ -6,7 +6,7 @@ import { useUsuario } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { fmtFecha } from '../../lib/dates';
 import { errorMensaje } from '../../lib/utils';
-import { cerradoSinEficacia, plazoCorreccionCerrado } from '../../domain/hallazgoReglas';
+import { esReincidente, plazoCorreccionCerrado } from '../../domain/hallazgoReglas';
 import { descargarAvisos } from '../../services/avisoReincidencia';
 import type { Hallazgo } from '../../types';
 
@@ -19,7 +19,7 @@ export function AvisosReincidenciaModal({ open, onClose, anio }: { open: boolean
   const [cargando, setCargando] = useState(false);
 
   const lista = useMemo(
-    () => hallazgos.filter((h) => !h.anulado && !h.historico && cerradoSinEficacia(h) && (anio === null || h.anio === anio)),
+    () => hallazgos.filter((h) => !h.anulado && !h.historico && esReincidente(h) && (anio === null || h.anio === anio)),
     [hallazgos, anio],
   );
   const grupos = useMemo(() => {

@@ -72,7 +72,7 @@ export default function TratamientoTab({ h, editable, vista, onDirty }: { h: Hal
 
   return (
     <div className="space-y-4">
-      {verAcciones && cerradoSinEficacia(h) && <Alerta tipo="error">Seguimiento cerrado como <b>{h.estado === 'no_eficaz' ? 'NO EFICAZ' : 'SIN TRATAMIENTO'}</b>. Se volverá a verificar en la próxima auditoría del área.</Alerta>}
+      {verAcciones && cerradoSinEficacia(h) && <Alerta tipo="error">Seguimiento cerrado como <b>{h.estado === 'no_eficaz' ? 'NO EFICAZ' : 'SIN TRATAMIENTO'}</b>.{nc ? ' Se volverá a verificar en la próxima auditoría del área.' : ''}</Alerta>}
 
       {verAcciones && h.tipo === 'OM' && h.cierreSinAccion && (
         <Alerta tipo="info">
