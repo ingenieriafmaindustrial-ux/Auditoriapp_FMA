@@ -88,6 +88,10 @@ export default function TratamientoPasos({ h, editable, corregible = editable }:
             <b>En plazo de corrección</b> hasta el <b>{fmtFecha(plazo)}</b> ({diasHabilesHasta(plazo)} día(s) hábil(es) restante(s) de {DIAS_HABILES_CORRECCION}).
             {' '}{accionNuevaEnPlazo ? 'El área ya registró una nueva acción: verifica de nuevo en el paso 3.' : 'El área debe registrar una nueva acción correctiva (paso 2) y luego se verifica de nuevo (paso 3).'}
             {' '}Si vence sin verificación EFICAZ, se cierra como NO EFICAZ y queda <b>reincidente</b>.
+            <span className="mt-2 flex flex-wrap items-center gap-2">
+              <AvisoReincidenciaBoton h={h} size="sm" modo="plazo" />
+              <span className="text-xs">Envíala al área para dejar constancia del plazo.</span>
+            </span>
           </span>
         </div>
       )}
