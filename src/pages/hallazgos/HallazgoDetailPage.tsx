@@ -155,7 +155,7 @@ export default function HallazgoDetailPage() {
         </Seccion>
 
         <Seccion n={2} titulo={h.tipo === 'NC' ? 'Tratamiento del hallazgo' : 'Mejora propuesta por el área'} icon={<Wrench className={ic} />}>
-          <TratamientoPasos key={h.id} h={h} editable={editSeg} />
+          <TratamientoPasos key={h.id} h={h} editable={editSeg} corregible={seguimientoEditable(a.estado) && !h.anulado} />
         </Seccion>
 
         <Seccion n={3} titulo={`Evidencias (${evidH.length})`} icon={<Camera className={ic} />}>

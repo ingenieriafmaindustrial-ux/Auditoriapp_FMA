@@ -23,7 +23,7 @@ import { useUsuario } from '../context/AuthContext';
 import { semaforoPlazo, estaCerrado } from '../domain/hallazgoReglas';
 import { aniosDisponibles, anioActual, ANIO_INICIO, diasHasta, fmtFecha, hoyISO } from '../lib/dates';
 import type { EstadoHallazgo, Hallazgo, TipoHallazgo } from '../types';
-import { ORDEN_ESTADOS, ESTADOS_HALLAZGO, COLOR_ESTADO } from '../lib/constants';
+import { ORDEN_ESTADOS, ESTADOS_HALLAZGO, COLOR_ESTADO, ESTADOS_BASICOS } from '../lib/constants';
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 /** Período de auditorías: marzo a diciembre (enero y febrero quedan fuera del gráfico mensual). */
@@ -232,7 +232,7 @@ export default function DashboardPage() {
       nTipo,
       ncPend: porTipo.filter((h) => h.tipo === 'NC' && !estaCerrado(h)).length,
       omPend: porTipo.filter((h) => h.tipo === 'OM' && !estaCerrado(h)).length,
-      pctTratados: porTipo.length ? Math.round((estados[2] / porTipo.length) * 100) : 0,
+      pctTratados: porTipo.length ? Math.round((estados[ORDEN_ESTADOS.indexOf('tratada')] / porTipo.length) * 100) : 0,
       totalTipo: porTipo.length,
       alertas: [...abiertos.filter((h) => semaforoPlazo(h) === 'vencido'), ...abiertos.filter((h) => semaforoPlazo(h) === 'proximo')],
       // Agenda: programa anual (auditorías, seguimientos y mediciones de eficacia) + auditorías planificadas
@@ -388,7 +388,7 @@ export default function DashboardPage() {
           <Kpi label="Auditorías" valor={d.auds.length} progreso={d.auds.length ? (cerradas / d.auds.length) * 100 : 0} detalle={`${cerradas} cerradas · ${d.auds.filter((a) => a.estado === 'planificada').length} planificadas`} icon={<ClipboardList className="h-4.5 w-4.5" />} acento="var(--color-brand)" />
           <Kpi label="NC pendientes" valor={d.ncPend} progreso={d.nTipo.NC ? (d.ncPend / d.nTipo.NC) * 100 : 0} detalle={`de ${d.nTipo.NC} no conformidades`} icon={<AlertTriangle className="h-4.5 w-4.5" />} acento="var(--viz-nc)" />
           <Kpi label="OM pendientes" valor={d.omPend} progreso={d.nTipo.OM ? (d.omPend / d.nTipo.OM) * 100 : 0} detalle={`de ${d.nTipo.OM} oportunidades de mejora`} icon={<Layers className="h-4.5 w-4.5" />} acento="var(--viz-om)" />
-          <Kpi label="Hallazgos tratados" valor={d.pctTratados} sufijo="%" progreso={d.pctTratados} detalle={`${d.estados[2]} de ${d.totalTipo} verificados eficaces`} icon={<CheckCircle2 className="h-4.5 w-4.5" />} acento="var(--viz-good)" />
+          <Kpi label="Hallazgos tratados" valor={d.pctTratados} sufijo="%" progreso={d.pctTratados} detalle={`${d.estados[ORDEN_ESTADOS.indexOf('tratada')]} de ${d.totalTipo} verificados eficaces`} icon={<CheckCircle2 className="h-4.5 w-4.5" />} acento="var(--viz-good)" />
         </div>
       </div>
 
@@ -489,7 +489,7 @@ export default function DashboardPage() {
               segmentos={[
                 ...ORDEN_ESTADOS.map((e, i) => ({ key: e, label: ESTADOS_HALLAZGO[e], valor: d.estados[i], color: COLOR_ESTADO[e], icon: iconosEstado[e] }))
                   // Los cierres sin eficacia solo aparecen cuando existen
-                  .filter((x, i) => i < 3 || x.valor > 0),
+                  .filter((x) => ESTADOS_BASICOS.includes(x.key) || x.valor > 0),
               ]}
             />
           </div>

@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Search } from 'lucide-react';
-import { EmptyState, Input, PageHeader, Select, Spinner } from '../../components/ui';
+import { AlertTriangle, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileWarning, Search } from 'lucide-react';
+import { Button, EmptyState, Input, PageHeader, Select, Spinner } from '../../components/ui';
+import { AvisosReincidenciaModal } from './AvisosReincidenciaModal';
 import { Hojas } from '../../components/layout/SheetTabs';
 import { EstadoHallazgoBadge, NivelBadge, PlazoBadge, TipoBadge } from '../../components/shared/Badges';
 import { useData } from '../../context/DataContext';
 import { aniosDisponibles, anioActual } from '../../lib/dates';
 import { cn, normalizar } from '../../lib/utils';
-import { semaforoPlazo, estaCerrado } from '../../domain/hallazgoReglas';
+import { semaforoPlazo, estaCerrado, cerradoSinEficacia } from '../../domain/hallazgoReglas';
 import type { Hallazgo } from '../../types';
 
 const POR_GRUPO = 15;
@@ -16,7 +17,7 @@ const POR_GRUPO = 15;
 function prioridad(h: Hallazgo) {
   if (h.anulado) return 5;
   if (semaforoPlazo(h) === 'vencido') return 0;
-  return { no_tratada: 1, en_seguimiento: 2, tratada: 4, no_eficaz: 3, sin_tratamiento: 3 }[h.estado] ?? 4;
+  return { no_tratada: 1, en_seguimiento: 2, plazo_correccion: 1, tratada: 4, no_eficaz: 3, sin_tratamiento: 3 }[h.estado] ?? 4;
 }
 
 interface Grupo {
@@ -40,6 +41,7 @@ export default function HallazgosPage() {
   const [q, setQ] = useState('');
   const [abiertas, setAbiertas] = useState<Record<string, boolean>>({});
   const [limite, setLimite] = useState<Record<string, number>>({});
+  const [avisos, setAvisos] = useState(false);
 
   const anios = aniosDisponibles(hallazgos.map((h) => h.anio));
 
@@ -83,10 +85,21 @@ export default function HallazgosPage() {
   const estaAbierta = (id: string) => abiertas[id] ?? autoAbrir;
   const todasAbiertas = grupos.length > 0 && grupos.every((g) => estaAbierta(g.id));
   const baseAnio = hallazgos.filter((h) => anio === 'todos' || h.anio === Number(anio));
+  const reincidentes = baseAnio.filter((h) => !h.anulado && !h.historico && cerradoSinEficacia(h));
+  const sinAviso = reincidentes.filter((h) => !h.avisoReincidencia).length;
 
   return (
     <div>
-      <PageHeader title="Hallazgos / Seguimiento" subtitle={`${total} hallazgo(s) en ${grupos.length} área(s)`} />
+      <PageHeader
+        title="Hallazgos / Seguimiento"
+        subtitle={`${total} hallazgo(s) en ${grupos.length} área(s)`}
+        actions={reincidentes.length > 0 && (
+          <Button variant="danger" icon={<FileWarning className="h-4 w-4" />} onClick={() => setAvisos(true)}>
+            Avisos de reincidencia ({reincidentes.length}{sinAviso ? ` · ${sinAviso} sin enviar` : ''})
+          </Button>
+        )}
+      />
+      <AvisosReincidenciaModal open={avisos} onClose={() => setAvisos(false)} anio={anio === 'todos' ? null : Number(anio)} />
 
       <Hojas
         activa={anio}

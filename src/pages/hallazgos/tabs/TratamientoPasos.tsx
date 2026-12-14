@@ -1,11 +1,14 @@
 import { useCallback, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Hourglass, XCircle } from 'lucide-react';
 import { Button } from '../../../components/ui';
 import { cn } from '../../../lib/utils';
 import TratamientoTab from './TratamientoTab';
 import EficaciaTab from './EficaciaTab';
 import type { Hallazgo } from '../../../types';
-import { estaCerrado } from '../../../domain/hallazgoReglas';
+import { cerradoSinEficacia, estaCerrado, plazoCorreccion, ultimaVerificacion } from '../../../domain/hallazgoReglas';
+import { AvisoReincidenciaBoton } from '../../../components/shared/AvisoReincidenciaBoton';
+import { diasHabilesHasta, fmtFecha, fmtFechaHora } from '../../../lib/dates';
+import { DIAS_HABILES_CORRECCION } from '../../../lib/constants';
 
 type Paso = 1 | 2 | 3;
 
@@ -13,19 +16,24 @@ type Paso = 1 | 2 | 3;
  * Tratamiento del hallazgo paso a paso:
  * 1) corrección + causa raíz → guardar · 2) acciones correctivas → guardar · 3) verificación de eficacia → guardar y terminar.
  */
-export default function TratamientoPasos({ h, editable }: { h: Hallazgo; editable: boolean }) {
+export default function TratamientoPasos({ h, editable, corregible = editable }: { h: Hallazgo; editable: boolean; /** Corregir verificaciones ya registradas. */ corregible?: boolean }) {
   const nc = h.tipo === 'NC';
   const baseOk = !!h.correccion.trim() && !!h.analisisCausa?.causaRaiz?.trim();
   const accionesOk = h.acciones.length > 0 || (!nc && !!h.cierreSinAccion);
   const terminado = estaCerrado(h);
+  const enPlazo = h.estado === 'plazo_correccion';
+  const plazo = enPlazo ? plazoCorreccion(h) : null;
+  const ultV = ultimaVerificacion(h);
+  const accionNuevaEnPlazo = enPlazo && !!ultV && h.acciones.some((a) => a.creadoEn > ultV.creadoEn);
 
   // Se puede avanzar con los datos ya guardados (o libremente si solo se consulta)
   const puede: Record<Paso, boolean> = {
     1: true,
     2: !editable || !nc || baseOk || h.acciones.length > 0,
-    3: !editable || accionesOk || h.verificaciones.length > 0,
+    // La verificación siempre está disponible: si el área no hizo nada, se marca NO EFICAZ (sin tratamiento)
+    3: true,
   };
-  const inicial: Paso = terminado ? 3 : !baseOk && nc && !h.acciones.length ? 1 : !accionesOk ? 2 : 3;
+  const inicial: Paso = terminado ? 3 : enPlazo ? (accionNuevaEnPlazo ? 3 : 2) : !baseOk && nc && !h.acciones.length ? 1 : !accionesOk ? 2 : 3;
   const [paso, setPaso] = useState<Paso>(inicial);
   const [dirty, setDirty] = useState(false);
   const [recienTerminado, setRecienTerminado] = useState(false);
@@ -41,7 +49,7 @@ export default function TratamientoPasos({ h, editable }: { h: Hallazgo; editabl
   const motivoBloqueo =
     dirty ? 'Guarda los cambios (botón Guardar) para continuar.'
       : paso === 1 && !puede[2] ? 'Guarda la corrección y la causa raíz para pasar a las acciones correctivas.'
-        : paso === 2 && !puede[3] ? 'Agrega al menos una acción correctiva para pasar a la verificación de eficacia.'
+        : paso === 2 && !accionesOk ? 'Agrega al menos una acción correctiva antes de verificar (si el área no hizo nada, puedes ir igual al paso 3).'
           : null;
 
   return (
@@ -73,11 +81,22 @@ export default function TratamientoPasos({ h, editable }: { h: Hallazgo; editabl
         })}
       </ol>
 
+      {enPlazo && plazo && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <Hourglass className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            <b>En plazo de corrección</b> hasta el <b>{fmtFecha(plazo)}</b> ({diasHabilesHasta(plazo)} día(s) hábil(es) restante(s) de {DIAS_HABILES_CORRECCION}).
+            {' '}{accionNuevaEnPlazo ? 'El área ya registró una nueva acción: verifica de nuevo en el paso 3.' : 'El área debe registrar una nueva acción correctiva (paso 2) y luego se verifica de nuevo (paso 3).'}
+            {' '}Si vence sin verificación EFICAZ, se cierra como NO EFICAZ y queda <b>reincidente</b>.
+          </span>
+        </div>
+      )}
+
       {paso === 1 && <TratamientoTab h={h} editable={editable} vista="base" onDirty={onDirty} />}
       {paso === 2 && <TratamientoTab h={h} editable={editable} vista="acciones" onDirty={onDirty} />}
       {paso === 3 && (
         <>
-          {(terminado || recienTerminado) && (h.estado === 'tratada' || (recienTerminado && !terminado) ? (
+          {(terminado || recienTerminado) && (h.estado === 'tratada' || (recienTerminado && !cerradoSinEficacia(h)) ? (
             <div className="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
               <CheckCircle2 className="h-4 w-4 shrink-0" /> <span>Seguimiento cerrado: la verificación fue <b>EFICAZ</b> y el hallazgo quedó tratado.</span>
             </div>
@@ -87,15 +106,23 @@ export default function TratamientoPasos({ h, editable }: { h: Hallazgo; editabl
               <span>
                 Seguimiento cerrado como <b>{h.estado === 'sin_tratamiento' ? 'SIN TRATAMIENTO' : 'NO EFICAZ'}</b>
                 {h.estado === 'sin_tratamiento' ? ' (el área no registró acciones)' : ' (las acciones no eliminaron la causa)'}.
-                Queda pendiente para la próxima auditoría del área; si persiste, levanta una NC nueva con la cláusula 10.2.
+                La NC queda <b>REINCIDENTE</b>: envía el aviso al área y en la próxima auditoría se levanta una NC con la cláusula 10.2.
+                <span className="mt-2 flex flex-wrap items-center gap-2">
+                  <AvisoReincidenciaBoton h={h} size="sm" />
+                  {h.avisoReincidencia && <span className="text-xs">Aviso descargado por {h.avisoReincidencia.usuarioNombre} · {fmtFechaHora(h.avisoReincidencia.fecha)}</span>}
+                </span>
               </span>
             </div>
           ))}
           <EficaciaTab
             h={h}
             editable={editable}
+            corregible={corregible}
             terminar
-            onRegistrada={(r) => { if (r === 'eficaz') setRecienTerminado(true); }}
+            onRegistrada={(r) => {
+              if (r === 'eficaz') setRecienTerminado(true);
+              else if (!enPlazo) setPaso(2); // 1ª NO EFICAZ: se abre el plazo de corrección → el área define una nueva acción
+            }}
           />
         </>
       )}

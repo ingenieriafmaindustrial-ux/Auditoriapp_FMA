@@ -1,21 +1,30 @@
 import { useState } from 'react';
-import { CalendarCheck2, Save } from 'lucide-react';
-import { Alerta, Button, Card, ErrorList, Field, Input, Select, Textarea } from '../../../components/ui';
+import { CalendarCheck2, Pencil, Save, Trash2 } from 'lucide-react';
+import { Alerta, Button, Card, ErrorList, Field, Input, Modal, Select, Textarea } from '../../../components/ui';
 import { NivelBadge } from '../../../components/shared/Badges';
 import { useData } from '../../../context/DataContext';
 import { useUsuario } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import { fmtFecha, hoyISO } from '../../../lib/dates';
+import { fmtFecha, hoyISO, sumarDiasHabiles } from '../../../lib/dates';
+import { DIAS_HABILES_CORRECCION } from '../../../lib/constants';
 import { cn, errorMensaje } from '../../../lib/utils';
 import { validarVerificacion, estaCerrado } from '../../../domain/hallazgoReglas';
-import { agregarVerificacion } from '../../../services/hallazgos';
+import { agregarVerificacion, editarVerificacion, eliminarVerificacion } from '../../../services/hallazgos';
 import { marcarRealizado } from '../../../services/programa';
 import { tipoDe } from '../../../domain/programa';
 import { ventanaEficacia } from '../../../domain/eficacia';
 import { esGestor } from '../../../domain/permisos';
-import type { Hallazgo, ResultadoEficacia } from '../../../types';
+import type { Hallazgo, ResultadoEficacia, Verificacion } from '../../../types';
 
-export default function EficaciaTab({ h, editable, terminar, onRegistrada }: { h: Hallazgo; editable: boolean; /** En el paso a paso: el botón dice «Guardar y terminar». */ terminar?: boolean; onRegistrada?: (r: ResultadoEficacia) => void }) {
+export default function EficaciaTab({ h, editable, corregible = editable, terminar, onRegistrada }: {
+  h: Hallazgo;
+  editable: boolean;
+  /** Permite corregir o eliminar verificaciones ya registradas (aunque el seguimiento esté cerrado). */
+  corregible?: boolean;
+  /** En el paso a paso: el botón dice «Guardar y terminar». */
+  terminar?: boolean;
+  onRegistrada?: (r: ResultadoEficacia) => void;
+}) {
   const u = useUsuario();
   const notify = useToast();
   const { auditorias, hallazgos, programa, mapa } = useData();
@@ -25,6 +34,9 @@ export default function EficaciaTab({ h, editable, terminar, onRegistrada }: { h
   const [auditoriaId, setAuditoriaId] = useState(h.auditoriaId);
   const [errores, setErrores] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  const [editando, setEditando] = useState<Verificacion | null>(null);
+  const [errEdit, setErrEdit] = useState<string[]>([]);
+  const puedeCorregir = (v: Verificacion) => corregible && (esGestor(u.rol) || v.creadoPor === u.id);
 
   const verifs = [...h.verificaciones].sort((a, b) => (a.creadoEn < b.creadoEn ? 1 : -1));
   const puedeVerificar = editable && !estaCerrado(h) && !(h.tipo === 'OM' && h.cierreSinAccion);
@@ -33,15 +45,20 @@ export default function EficaciaTab({ h, editable, terminar, onRegistrada }: { h
   const opcionesAuditoria = auditorias.filter((a) => a.id === h.auditoriaId || (a.auditoriaAnteriorId === h.auditoriaId && a.estado !== 'anulada'));
 
   async function registrar() {
-    const e = validarVerificacion(h, { fecha, analisis });
+    const e = validarVerificacion(h, { fecha, analisis, resultado });
     if (!resultado) e.push('Seleccione el resultado: eficaz o no eficaz.');
     setErrores(e);
     if (e.length || !resultado) return;
-    if (resultado === 'no_eficaz' && !window.confirm(`Se cerrará el seguimiento como ${h.acciones.length ? 'NO EFICAZ' : 'SIN TRATAMIENTO (el área no registró acciones)'}. Quedará pendiente para la próxima auditoría del área. ¿Confirmas?`)) return;
+    if (resultado === 'no_eficaz') {
+      const msg = h.estado === 'plazo_correccion'
+        ? 'Segunda verificación NO EFICAZ dentro del plazo de corrección: el seguimiento se cerrará ahora y la NC quedará REINCIDENTE. ¿Confirmas?'
+        : `El área tendrá ${DIAS_HABILES_CORRECCION} días hábiles para corregir (hasta el ${fmtFecha(sumarDiasHabiles(fecha, DIAS_HABILES_CORRECCION))}). Si al vencer no hay una verificación EFICAZ, se cerrará como NO EFICAZ y quedará REINCIDENTE. ¿Confirmas?`;
+      if (!window.confirm(msg)) return;
+    }
     setLoading(true);
     try {
       await agregarVerificacion(u, h.id, { fecha, resultado, analisis: analisis.trim(), auditoriaId, auditorId: u.auditorId });
-      notify(resultado === 'eficaz' ? 'Verificación registrada: hallazgo tratado' : 'Verificación NO eficaz registrada');
+      notify(resultado === 'eficaz' ? 'Verificación registrada: hallazgo tratado' : h.estado === 'plazo_correccion' ? 'NO eficaz: seguimiento cerrado, NC reincidente' : `NO eficaz: plazo de corrección de ${DIAS_HABILES_CORRECCION} días hábiles`);
       setAnalisis('');
       setResultado(null);
       onRegistrada?.(resultado);
@@ -73,6 +90,7 @@ export default function EficaciaTab({ h, editable, terminar, onRegistrada }: { h
             )}
           </p>
           {h.acciones.some((a) => !a.implementada) && <div className="mb-3"><Alerta tipo="info">Hay acciones que el área aún no marca como implementadas. Puedes verificar igual: registra en el análisis lo que constataste en terreno.</Alerta></div>}
+          {h.acciones.length === 0 && <div className="mb-3"><Alerta tipo="warn">El área no registró acciones correctivas: solo puedes registrar <b>NO EFICAZ</b>. Se abrirá el plazo de corrección y, si al vencer no hay solución, se cerrará como <b>sin tratamiento</b>.</Alerta></div>}
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Fecha de verificación">
               <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
@@ -112,6 +130,12 @@ export default function EficaciaTab({ h, editable, terminar, onRegistrada }: { h
                   <span>{fmtFecha(v.fecha)}</span>
                   {v.auditoriaId && <span>· Auditoría {mapa.auditorias[v.auditoriaId]?.codigo}</span>}
                   {v.auditorId && <span>· {mapa.auditores[v.auditorId]?.nombre}</span>}
+                  {puedeCorregir(v) && (
+                    <span className="ml-auto flex">
+                      <button type="button" aria-label="Editar verificación" title="Editar" className="p-1.5 text-zinc-500 hover:text-zinc-900" onClick={() => { setErrEdit([]); setEditando({ ...v }); }}><Pencil className="h-4 w-4" /></button>
+                      <button type="button" aria-label="Eliminar verificación" title="Eliminar" className="p-1.5 text-zinc-400 hover:text-red-600" onClick={() => confirm('¿Eliminar esta verificación? El estado del hallazgo se recalculará.') && eliminarVerificacion(u, h.id, v.id).then(() => notify('Verificación eliminada')).catch((e) => notify(errorMensaje(e), 'error'))}><Trash2 className="h-4 w-4" /></button>
+                    </span>
+                  )}
                 </div>
                 <p className="mt-1 whitespace-pre-line text-sm">{v.analisis}</p>
               </li>
@@ -119,6 +143,52 @@ export default function EficaciaTab({ h, editable, terminar, onRegistrada }: { h
           </ul>
         )}
       </Card>
+
+      <Modal
+        open={!!editando}
+        onClose={() => setEditando(null)}
+        title="Editar verificación de eficacia"
+        footer={
+          <>
+            <Button onClick={() => setEditando(null)}>Cancelar</Button>
+            <Button variant="primary" icon={<Save className="h-4 w-4" />} onClick={async () => {
+              if (!editando) return;
+              const e = validarVerificacion({ ...h, acciones: h.acciones }, { fecha: editando.fecha, analisis: editando.analisis, resultado: editando.resultado });
+              setErrEdit(e);
+              if (e.length) return;
+              try {
+                await editarVerificacion(u, h.id, editando.id, { fecha: editando.fecha, resultado: editando.resultado, analisis: editando.analisis.trim() });
+                notify('Verificación corregida');
+                setEditando(null);
+              } catch (err) { setErrEdit([errorMensaje(err)]); }
+            }}>Guardar cambios</Button>
+          </>
+        }
+      >
+        {editando && (
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Fecha de verificación">
+                <Input type="date" value={editando.fecha} onChange={(e) => setEditando({ ...editando, fecha: e.target.value })} />
+              </Field>
+              <Field label="Resultado">
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(['eficaz', 'no_eficaz'] as ResultadoEficacia[]).map((r) => (
+                    <button key={r} type="button" onClick={() => setEditando({ ...editando, resultado: r })} className={cn('rounded-md border px-2 py-2 text-xs font-bold', editando.resultado === r ? (r === 'eficaz' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-red-600 bg-red-600 text-white') : 'border-zinc-200 text-zinc-500')}>
+                      {r === 'eficaz' ? 'EFICAZ' : 'NO EFICAZ'}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+            </div>
+            <Field label="Análisis de eficacia">
+              <Textarea rows={4} value={editando.analisis} onChange={(e) => setEditando({ ...editando, analisis: e.target.value })} />
+            </Field>
+            <p className="text-xs text-zinc-500">El cambio queda en el historial del hallazgo y el estado se recalcula.</p>
+            <ErrorList errores={errEdit} />
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
