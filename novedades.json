@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.4.2",
+    "fecha": "2026-12-14",
+    "cambios": [
+      "Nueva «Notificación de plazo de corrección» en Word: se descarga desde la NC en plazo para informar al área hasta qué fecha tiene para corregir."
+    ]
+  },
+  {
     "version": "1.4.1",
     "fecha": "2026-12-14",
     "cambios": [
