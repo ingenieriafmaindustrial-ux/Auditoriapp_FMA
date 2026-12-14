@@ -3,9 +3,10 @@
 // 2) construirInformeAnualPdf: PDF A4 con logo, secciones, gráficos y firmas (sin dependencias).
 import { envolver, PdfDoc, type ImagenJpeg } from '../lib/pdf';
 import { diasHasta, fmtFecha } from '../lib/dates';
-import { plazoEfectivo, semaforoPlazo } from './hallazgoReglas';
+import { plazoEfectivo, semaforoPlazo, estaCerrado } from './hallazgoReglas';
 import { construirEventos } from './programa';
 import type { Area, Auditor, Auditoria, Hallazgo, ProgramaItem, Sucursal } from '../types';
+import { ESTADOS_HALLAZGO, ORDEN_ESTADOS, COLOR_ESTADO_HEX } from '../lib/constants';
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -51,7 +52,7 @@ export function datosInformeAnual(p: {
   const nc = hs.filter((h) => h.tipo === 'NC');
   const om = hs.filter((h) => h.tipo === 'OM');
   const tratados = hs.filter((h) => h.estado === 'tratada').length;
-  const ncAbiertas = nc.filter((h) => h.estado !== 'tratada');
+  const ncAbiertas = nc.filter((h) => !estaCerrado(h));
   const vencidas = ncAbiertas.filter((h) => semaforoPlazo(h) === 'vencido');
   const areasActivas = p.areas.filter((a) => a.activo && (!sucursalId || a.sucursalId === sucursalId));
   const auditadas = new Set(auds.map((a) => a.areaId));
@@ -82,7 +83,7 @@ export function datosInformeAnual(p: {
   const porArea = areaIds
     .map((id) => {
       const l = hs.filter((h) => h.areaId === id);
-      return { area: nomArea(id), sucursal: nomSuc(mapa.areas[id]?.sucursalId), nc: l.filter((h) => h.tipo === 'NC').length, om: l.filter((h) => h.tipo === 'OM').length, abiertos: l.filter((h) => h.estado !== 'tratada').length };
+      return { area: nomArea(id), sucursal: nomSuc(mapa.areas[id]?.sucursalId), nc: l.filter((h) => h.tipo === 'NC').length, om: l.filter((h) => h.tipo === 'OM').length, abiertos: l.filter((h) => !estaCerrado(h)).length };
     })
     .sort((a, b) => b.nc + b.om - (a.nc + a.om) || b.nc - a.nc);
 
@@ -130,9 +131,10 @@ export function datosInformeAnual(p: {
     programa,
     porMes,
     estados: [
-      { label: 'No tratada', v: hs.filter((h) => h.estado === 'no_tratada').length, color: '#d03b3b' },
-      { label: 'En seguimiento', v: hs.filter((h) => h.estado === 'en_seguimiento').length, color: '#fab219' },
-      { label: 'Tratada', v: tratados, color: '#0ca30c' },
+      // Los 3 estados clásicos siempre; los cierres sin eficacia solo si existen
+      ...ORDEN_ESTADOS.map((e) => ({ e, label: ESTADOS_HALLAZGO[e], v: hs.filter((h) => h.estado === e).length, color: COLOR_ESTADO_HEX[e] }))
+        .filter((x) => x.v > 0 || x.e === 'no_tratada' || x.e === 'en_seguimiento' || x.e === 'tratada')
+        .map(({ label, v, color }) => ({ label, v, color })),
     ],
     porNorma: (['ISO 9001', 'ISO 14001', 'ISO 45001'] as const).map((n) => ({ label: n, v: hs.filter((h) => h.normas?.includes(n)).length })),
     porNivel: [

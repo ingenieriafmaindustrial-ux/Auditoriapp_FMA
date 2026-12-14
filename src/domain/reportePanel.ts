@@ -1,9 +1,10 @@
 // Reporte Excel del panel de control (Inicio): portada + indicadores + comparativas + detalle.
 // Respeta los filtros activos del panel. Sin dependencias: usa lib/xlsx.
 import { crearXlsx, ref, type Celda, type Estilo, type Hoja, type Valor } from '../lib/xlsx';
-import { plazoEfectivo, semaforoPlazo, ultimaVerificacion } from './hallazgoReglas';
+import { plazoEfectivo, semaforoPlazo, ultimaVerificacion, estaCerrado } from './hallazgoReglas';
 import { resumenPlan, vincularPlan } from './plan';
 import type { Area, Auditor, Auditoria, EstadoHallazgo, Hallazgo, Requisito, Sucursal, TipoHallazgo } from '../types';
+import { ESTADOS_HALLAZGO, ORDEN_ESTADOS } from '../lib/constants';
 
 export interface FiltrosReporte {
   anio: number | null;
@@ -53,7 +54,7 @@ const S = {
   nota: { sz: 9, i: true, color: GRIS_TXT, wrap: true, v: 'top' } as Estilo,
 };
 
-const ESTADO: Record<EstadoHallazgo, string> = { no_tratada: 'No tratada', en_seguimiento: 'En seguimiento', tratada: 'Tratada' };
+const ESTADO: Record<EstadoHallazgo, string> = ESTADOS_HALLAZGO;
 const ESTADO_AUD: Record<Auditoria['estado'], string> = { planificada: 'Planificada', en_ejecucion: 'En ejecución', en_revision: 'En revisión', cerrada: 'Cerrada', anulada: 'Anulada' };
 const SEMAFORO = { vencido: 'Vencido', proximo: 'Por vencer', ok: 'En plazo', sin_fecha: 'Sin fecha', cerrado: 'Cerrado' } as const;
 const NIVEL = { BAJA: 'Baja', MEDIA: 'Media', ALTA: 'Alta' } as const;
@@ -175,7 +176,7 @@ export function construirReportePanel(d: DatosReporte, logoPng: Uint8Array | nul
 
   const nc = (l: Hallazgo[]) => l.filter((h) => h.tipo === 'NC');
   const om = (l: Hallazgo[]) => l.filter((h) => h.tipo === 'OM');
-  const abiertos = (l: Hallazgo[]) => l.filter((h) => h.estado !== 'tratada');
+  const abiertos = (l: Hallazgo[]) => l.filter((h) => !estaCerrado(h));
   const vencidas = (l: Hallazgo[]) => l.filter((h) => semaforoPlazo(h) === 'vencido');
   const res = (l: Hallazgo[], r: 'eficaz' | 'no_eficaz') => l.filter((h) => ultimaVerificacion(h)?.resultado === r);
 
@@ -334,7 +335,7 @@ export function construirReportePanel(d: DatosReporte, logoPng: Uint8Array | nul
     tabla(
       l,
       [{ t: 'Estado de tratamiento' }, { t: 'NC', tipo: 'num' }, { t: 'OM', tipo: 'num' }, { t: 'Total', tipo: 'num' }],
-      (['no_tratada', 'en_seguimiento', 'tratada'] as EstadoHallazgo[]).map((e, i) => {
+      ORDEN_ESTADOS.map((e, i) => {
         const del = hs.filter((h) => h.estado === e);
         const row = iniEst + i;
         return [ESTADO[e], nc(del).length, om(del).length, { f: `SUM(${ref(row, 1)}:${ref(row, 2)})`, s: S.num }];

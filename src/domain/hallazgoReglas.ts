@@ -17,9 +17,17 @@ export function calcularEstado(
   if (h.tipo === 'OM' && h.cierreSinAccion) return 'tratada';
   const ult = ultimaVerificacion(h);
   if (ult?.resultado === 'eficaz') return 'tratada';
+  // Cierre del ciclo anual: la verificación NO EFICAZ cierra el seguimiento (se arrastra a la próxima auditoría del área)
+  if (ult?.resultado === 'no_eficaz') return h.acciones.length ? 'no_eficaz' : 'sin_tratamiento';
   if (h.acciones.length === 0) return 'no_tratada';
   return 'en_seguimiento';
 }
+
+/** Estados que cierran el seguimiento (salen de alertas y de "abiertos"). */
+export const ESTADOS_CERRADOS: EstadoHallazgo[] = ['tratada', 'no_eficaz', 'sin_tratamiento'];
+export const estaCerrado = (h: Pick<Hallazgo, 'estado'>) => ESTADOS_CERRADOS.includes(h.estado);
+/** Cerrado sin eficacia: se verifica de nuevo en la próxima auditoría del área. */
+export const cerradoSinEficacia = (h: Pick<Hallazgo, 'estado'>) => h.estado === 'no_eficaz' || h.estado === 'sin_tratamiento';
 
 export type SemaforoPlazo = 'vencido' | 'proximo' | 'ok' | 'sin_fecha' | 'cerrado';
 
@@ -36,7 +44,7 @@ export function plazoEfectivo(h: ConPlazo): ISODate | null {
 }
 
 export function semaforoPlazo(h: ConPlazo): SemaforoPlazo {
-  if (h.anulado || h.estado === 'tratada') return 'cerrado';
+  if (h.anulado || estaCerrado(h)) return 'cerrado';
   if (h.tipo === 'OM') return 'sin_fecha'; // las OM no tienen plazo: las define el área
   const limite = plazoEfectivo(h);
   if (!limite) return 'sin_fecha';

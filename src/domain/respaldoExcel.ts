@@ -4,6 +4,7 @@ import { crearXlsx, type Celda, type Estilo, type Hoja, type Valor } from '../li
 import { plazoEfectivo } from './hallazgoReglas';
 import type { Accion, AnalisisCausa, Hallazgo, Verificacion } from '../types';
 import type { Doc, Respaldo } from '../services/respaldo';
+import { ESTADOS_HALLAZGO } from '../lib/constants';
 
 const AMARILLO = 'F5C400';
 const OSCURO = '1F2937';
@@ -28,7 +29,7 @@ const fechaHora = (iso: string) => {
   const d = new Date(iso);
   return `${dd(d.getDate())}-${dd(d.getMonth() + 1)}-${d.getFullYear()} ${dd(d.getHours())}:${dd(d.getMinutes())}`;
 };
-const EST_H: Record<string, string> = { no_tratada: 'No tratada', en_seguimiento: 'En seguimiento', tratada: 'Tratada' };
+const EST_H: Record<string, string> = ESTADOS_HALLAZGO;
 const EST_A: Record<string, string> = { planificada: 'Planificada', en_ejecucion: 'En ejecución', en_revision: 'En revisión', cerrada: 'Cerrada', anulada: 'Anulada' };
 const NIVEL: Record<string, string> = { BAJA: 'Baja', MEDIA: 'Media', ALTA: 'Alta' };
 const ROL: Record<string, string> = { auditor_lider: 'Auditor líder', auditor_sistema: 'Auditor de sistema', auditor: 'Auditor' };

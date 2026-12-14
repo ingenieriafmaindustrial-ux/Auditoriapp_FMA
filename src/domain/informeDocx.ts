@@ -23,6 +23,7 @@ import {
 import type { InformeSnapshot } from '../types';
 import { firmaBytes, firmaDe } from '../lib/firmas';
 import { EDICION_14001_DEFECTO, versionNorma } from './edicion';
+import { ESTADOS_HALLAZGO } from '../lib/constants';
 
 export interface ImagenInforme {
   data: Uint8Array;
@@ -35,7 +36,7 @@ const FONT = 'Calibri';
 const GRIS = 'D9D9D9';
 const borde = { style: BorderStyle.SINGLE, size: 4, color: '808080' };
 const bordes = { top: borde, bottom: borde, left: borde, right: borde };
-const ESTADO: Record<string, string> = { no_tratada: 'No tratada', en_seguimiento: 'En seguimiento', tratada: 'Tratada' };
+const ESTADO: Record<string, string> = ESTADOS_HALLAZGO;
 const NORMA_TXT: Record<string, string> = { 'ISO 9001': 'ISO 9001:2015', 'ISO 14001': 'ISO 14001:2015', 'ISO 45001': 'ISO 45001:2018' };
 
 const REV: Record<string, string> = { envio: 'Enviada a revisión', observacion: 'Devuelta con observaciones', aprobacion: 'Aprobada', emision: 'Aprobada y emitida', reapertura: 'Reabierta' };

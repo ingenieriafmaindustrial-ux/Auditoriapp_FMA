@@ -7,6 +7,7 @@
 // Funciones puras: se prueban sin Firebase.
 import { tipoDe } from './programa';
 import type { Area, Auditoria, Hallazgo, ISODate, ProgramaItem } from '../types';
+import { estaCerrado } from './hallazgoReglas';
 
 export const MES_INICIO_EFICACIA = 11; // noviembre (1-12)
 export const DIAS_EFICACIA = [1, 4] as const; // lunes, jueves (recomendados)
@@ -82,7 +83,7 @@ export interface PropuestaEficacia {
 }
 
 /** Hallazgos del año que todavía esperan la medición de eficacia. */
-export const pendientesEficacia = (hallazgos: Hallazgo[], anio: number) => hallazgos.filter((h) => h.anio === anio && !h.anulado && h.estado !== 'tratada');
+export const pendientesEficacia = (hallazgos: Hallazgo[], anio: number) => hallazgos.filter((h) => h.anio === anio && !h.anulado && !estaCerrado(h));
 
 /**
  * Una revisión por área (cubre todos sus hallazgos pendientes del año), propuesta en lunes/jueves.
