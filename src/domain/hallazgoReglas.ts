@@ -43,9 +43,10 @@ export function calcularEstado(
   const ult = ultimaVerificacion(h);
   if (ult?.resultado === 'eficaz') return 'tratada';
   if (ult?.resultado === 'no_eficaz') {
-    // 1ª NO EFICAZ: plazo de corrección. Al vencer, o con una 2ª NO EFICAZ, se cierra: NC reincidente
+    // NC, 1ª NO EFICAZ: plazo de corrección. Al vencer, o con una 2ª NO EFICAZ, se cierra: NC reincidente.
+    // OM: no es incumplimiento, se cierra de inmediato (sin plazo de corrección ni reincidencia).
     const plazo = plazoCorreccion(h);
-    if (noEficacesVigentes(h).length === 1 && plazo && hoy <= plazo) return 'plazo_correccion';
+    if (h.tipo === 'NC' && noEficacesVigentes(h).length === 1 && plazo && hoy <= plazo) return 'plazo_correccion';
     return h.acciones.length ? 'no_eficaz' : 'sin_tratamiento';
   }
   if (h.acciones.length === 0) return 'no_tratada';
@@ -57,6 +58,8 @@ export const ESTADOS_CERRADOS: EstadoHallazgo[] = ['tratada', 'no_eficaz', 'sin_
 export const estaCerrado = (h: Pick<Hallazgo, 'estado'>) => ESTADOS_CERRADOS.includes(h.estado);
 /** Cerrado sin eficacia = NC reincidente: se notifica al área y se levanta NC (10.2) en la próxima auditoría. */
 export const cerradoSinEficacia = (h: Pick<Hallazgo, 'estado'>) => h.estado === 'no_eficaz' || h.estado === 'sin_tratamiento';
+/** Solo las NC cerradas sin eficacia son reincidentes (las OM se cierran sin aviso ni NC 10.2). */
+export const esReincidente = (h: Pick<Hallazgo, 'estado' | 'tipo'>) => h.tipo === 'NC' && cerradoSinEficacia(h);
 
 export type SemaforoPlazo = 'vencido' | 'proximo' | 'ok' | 'sin_fecha' | 'cerrado';
 

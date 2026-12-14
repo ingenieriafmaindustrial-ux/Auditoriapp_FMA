@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useData } from '../context/DataContext';
 import { useUsuario } from '../context/AuthContext';
-import { cerradoSinEficacia, plazoCorreccion, semaforoPlazo } from '../domain/hallazgoReglas';
+import { esReincidente, plazoCorreccion, semaforoPlazo } from '../domain/hallazgoReglas';
 import { DIAS_AVISO_PROGRAMA, TIPO_PROGRAMA, asignadoA, construirEventos } from '../domain/programa';
 import { diasHabilesHasta, diasHasta, fmtFecha } from '../lib/dates';
 import { esAdminTI, esGestor } from '../domain/permisos';
@@ -66,7 +66,7 @@ export function usePendientes() {
     // NC reincidentes (plazo vencido sin eficacia) cuyo aviso aún no se descarga: gestores
     if (esGestor(u.rol))
       hallazgos
-        .filter((h) => !h.anulado && !h.historico && cerradoSinEficacia(h) && !h.avisoReincidencia)
+        .filter((h) => !h.anulado && !h.historico && esReincidente(h) && !h.avisoReincidencia)
         .forEach((h) =>
           items.push({ id: `reinc-${h.id}`, tipo: 'reincidente', titulo: `${h.tipo} ${mapa.auditorias[h.auditoriaId]?.codigo ?? ''} #${h.correlativo} reincidente`, detalle: `${mapa.areas[h.areaId]?.nombre ?? ''} · descarga y envía el aviso al área`, to: `/hallazgos/${h.id}` }),
         );

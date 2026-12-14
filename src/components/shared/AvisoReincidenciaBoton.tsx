@@ -14,7 +14,7 @@ export function AvisoReincidenciaBoton({ h, size = 'md' }: { h: Hallazgo; size?:
   const notify = useToast();
   const { mapa, hallazgos } = useData();
   const [cargando, setCargando] = useState(false);
-  const hermanas = hallazgos.filter((x) => x.id !== h.id && x.areaId === h.areaId && !x.anulado && !x.historico && (x.estado === 'no_eficaz' || x.estado === 'sin_tratamiento') && !x.avisoReincidencia);
+  const hermanas = hallazgos.filter((x) => x.id !== h.id && x.areaId === h.areaId && x.tipo === 'NC' && !x.anulado && !x.historico && (x.estado === 'no_eficaz' || x.estado === 'sin_tratamiento') && !x.avisoReincidencia);
 
   async function descargar(lista: Hallazgo[]) {
     setCargando(true);
