@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { useData } from '../context/DataContext';
 import { useUsuario } from '../context/AuthContext';
-import { semaforoPlazo } from '../domain/hallazgoReglas';
+import { cerradoSinEficacia, plazoCorreccion, semaforoPlazo } from '../domain/hallazgoReglas';
 import { DIAS_AVISO_PROGRAMA, TIPO_PROGRAMA, asignadoA, construirEventos } from '../domain/programa';
-import { diasHasta, fmtFecha } from '../lib/dates';
+import { diasHabilesHasta, diasHasta, fmtFecha } from '../lib/dates';
 import { esAdminTI, esGestor } from '../domain/permisos';
 
 /** Días máximos entre respaldos antes de avisar en la campana. */
@@ -11,7 +11,7 @@ export const DIAS_RECORDAR_RESPALDO = 30;
 
 export interface Pendiente {
   id: string;
-  tipo: 'revision' | 'observacion' | 'vencido' | 'agenda' | 'atrasada' | 'respaldo' | 'soporte';
+  tipo: 'revision' | 'observacion' | 'vencido' | 'agenda' | 'atrasada' | 'respaldo' | 'soporte' | 'plazo' | 'reincidente';
   titulo: string;
   detalle: string;
   to: string;
@@ -52,6 +52,24 @@ export function usePendientes() {
       .forEach((h) =>
         items.push({ id: `venc-${h.id}`, tipo: 'vencido', titulo: `NC ${mapa.auditorias[h.auditoriaId]?.codigo ?? ''} #${h.correlativo} vencida`, detalle: mapa.areas[h.areaId]?.nombre ?? '', to: `/hallazgos/${h.id}` }),
       );
+
+    // Plazo de corrección tras una verificación NO EFICAZ (10 días hábiles)
+    hallazgos
+      .filter((h) => !h.anulado && h.estado === 'plazo_correccion')
+      .forEach((h) => {
+        const fin = plazoCorreccion(h);
+        if (!fin) return;
+        const n = diasHabilesHasta(fin);
+        items.push({ id: `plazo-${h.id}-${fin}`, tipo: 'plazo', titulo: `${h.tipo} ${mapa.auditorias[h.auditoriaId]?.codigo ?? ''} #${h.correlativo} en plazo de corrección`, detalle: `${mapa.areas[h.areaId]?.nombre ?? ''} · vence el ${fmtFecha(fin)} (${n === 0 ? 'hoy' : `${n} día(s) hábil(es)`})`, to: `/hallazgos/${h.id}` });
+      });
+
+    // NC reincidentes (plazo vencido sin eficacia) cuyo aviso aún no se descarga: gestores
+    if (esGestor(u.rol))
+      hallazgos
+        .filter((h) => !h.anulado && !h.historico && cerradoSinEficacia(h) && !h.avisoReincidencia)
+        .forEach((h) =>
+          items.push({ id: `reinc-${h.id}`, tipo: 'reincidente', titulo: `${h.tipo} ${mapa.auditorias[h.auditoriaId]?.codigo ?? ''} #${h.correlativo} reincidente`, detalle: `${mapa.areas[h.areaId]?.nombre ?? ''} · descarga y envía el aviso al área`, to: `/hallazgos/${h.id}` }),
+        );
 
     // Programa anual: lo que le toca al usuario en los próximos días y lo atrasado
     const eventos = construirEventos(programa, auditorias);

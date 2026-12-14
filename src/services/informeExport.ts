@@ -1,5 +1,5 @@
 import { Packer } from 'docx';
-import { construirDocumentoInforme, construirDocumentoPlan, type DatosPlanDoc, type ImagenInforme } from '../domain/informeDocx';
+import { construirAvisoReincidencia, construirDocumentoInforme, construirDocumentoPlan, type DatosAvisos, type DatosPlanDoc, type ImagenInforme } from '../domain/informeDocx';
 import { construirPlanPdf, type DatosPlanPdf } from '../domain/planPdf';
 import { imagenAJpeg } from '../lib/pdf';
 import { evidenceStore } from './evidencias';
@@ -57,4 +57,14 @@ export async function descargarPlanWord(p: DatosPlanDoc) {
 export async function descargarPlanPdf(p: DatosPlanPdf) {
   const bytes = construirPlanPdf(p, await imagenAJpeg('/logo-fma.png'));
   descargarBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), `Plan de auditoria ${p.codigo ? p.codigo.replace('/', '-') + ' - ' : ''}${p.area}.pdf`);
+}
+
+/** Descarga el aviso de NC reincidente (.docx): una carta por área con todas sus NC reincidentes. */
+export async function descargarAvisoReincidencia(d: DatosAvisos) {
+  const doc = construirAvisoReincidencia(d, await cargarLogo());
+  const total = d.areas.reduce((a, x) => a + x.hallazgos.length, 0);
+  const nombre = d.areas.length === 1
+    ? `Aviso NC reincidente - ${d.areas[0].area} ${d.areas[0].sucursal} (${total}).docx`
+    : `Avisos NC reincidentes - ${d.areas.length} areas (${total}).docx`;
+  descargarBlob(await Packer.toBlob(doc), nombre);
 }

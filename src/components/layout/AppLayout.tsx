@@ -17,6 +17,7 @@ import { ErrorBoundary } from '../shared/ErrorBoundary';
 import { ReportarProblema } from '../shared/ReportarProblema';
 import { abrirReporte } from '../../lib/errores';
 import { VERSION_ACTUAL } from '../../lib/actualizacion';
+import { AvisoCompromisos } from '../shared/AvisoCompromisos';
 
 export function AppLayout() {
   const u = useUsuario();
@@ -88,6 +89,7 @@ export function AppLayout() {
           <Outlet />
         </ErrorBoundary>
         <ReportarProblema />
+        <AvisoCompromisos />
       </main>
     </div>
   );

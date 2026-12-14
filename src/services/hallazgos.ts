@@ -165,6 +165,24 @@ export function agregarVerificacion(u: Usuario, id: string, v: Omit<Verificacion
   }));
 }
 
+/** Corrige una verificación de eficacia ya registrada (fecha, resultado o análisis). */
+export function editarVerificacion(u: Usuario, id: string, verifId: string, cambios: Pick<Verificacion, 'fecha' | 'resultado' | 'analisis'>) {
+  return mutarHallazgo(u, id, `verificación de eficacia corregida: ${cambios.resultado === 'eficaz' ? 'EFICAZ' : 'NO EFICAZ'} (${cambios.fecha})`, (h) => {
+    if (!h.verificaciones.some((v) => v.id === verifId)) throw new Error('La verificación ya no existe.');
+    return { verificaciones: h.verificaciones.map((v) => (v.id === verifId ? { ...v, ...cambios } : v)) };
+  });
+}
+
+/** Elimina una verificación (p. ej. registrada por error o duplicada). */
+export function eliminarVerificacion(u: Usuario, id: string, verifId: string) {
+  return mutarHallazgo(u, id, 'verificación de eficacia eliminada', (h) => ({ verificaciones: h.verificaciones.filter((v) => v.id !== verifId) }));
+}
+
+/** Deja constancia de que se descargó el aviso de NC reincidente (para quitarlo de pendientes). */
+export function marcarAvisoReincidencia(u: Usuario, id: string) {
+  return mutarHallazgo(u, id, 'aviso de NC reincidente generado', () => ({ avisoReincidencia: { usuarioId: u.id, usuarioNombre: u.nombre, fecha: ahoraISO() } }));
+}
+
 /** P2: OM puede cerrarse sin acción, con justificación. */
 export function cerrarOMSinAccion(u: Usuario, id: string, motivo: string) {
   return mutarHallazgo(u, id, `OM cerrada sin acción · ${motivo}`, (h) => {

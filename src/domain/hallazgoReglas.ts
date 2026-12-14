@@ -1,6 +1,6 @@
 // Reglas de negocio de hallazgos (RN-03 a RN-07). Funciones puras: fáciles de probar.
-import { DIAS_ALERTA_VENCIMIENTO, PLAZO_SEGUIMIENTO_DIAS } from '../lib/constants';
-import { diasHasta, sumarDias } from '../lib/dates';
+import { DIAS_ALERTA_VENCIMIENTO, DIAS_HABILES_CORRECCION, PLAZO_SEGUIMIENTO_DIAS } from '../lib/constants';
+import { diasHasta, hoyISO, sumarDias, sumarDiasHabiles } from '../lib/dates';
 import { MARCA_PENDIENTE } from './asistente/redaccion';
 import type { Accion, EstadoHallazgo, Hallazgo, ISODate, Verificacion } from '../types';
 
@@ -9,16 +9,45 @@ export function ultimaVerificacion(h: Pick<Hallazgo, 'verificaciones'>): Verific
   return [...h.verificaciones].sort((a, b) => (a.creadoEn < b.creadoEn ? 1 : -1))[0];
 }
 
-/** Estado derivado: nunca se elige a mano (RN, sección 5.2). */
+/** Verificaciones NO EFICAZ posteriores a la última EFICAZ, de la más antigua a la más reciente. */
+function noEficacesVigentes(h: Pick<Hallazgo, 'verificaciones'>): Verificacion[] {
+  const v = [...h.verificaciones].sort((a, b) => (a.creadoEn < b.creadoEn ? -1 : 1));
+  const iEf = v.map((x) => x.resultado).lastIndexOf('eficaz');
+  return v.slice(iEf + 1).filter((x) => x.resultado === 'no_eficaz');
+}
+
+/**
+ * Plazo de corrección: tras la primera verificación NO EFICAZ el área tiene DIAS_HABILES_CORRECCION días hábiles
+ * (desde la fecha de esa verificación) para corregir. Null si la última verificación no es NO EFICAZ.
+ */
+export function plazoCorreccion(h: Pick<Hallazgo, 'verificaciones'>): ISODate | null {
+  const ult = ultimaVerificacion(h);
+  if (ult?.resultado !== 'no_eficaz') return null;
+  const primera = noEficacesVigentes(h)[0];
+  return primera ? sumarDiasHabiles(primera.fecha, DIAS_HABILES_CORRECCION) : null;
+}
+
+/** Inicio y fin del plazo de corrección del ciclo actual (también después de cerrado). */
+export function plazoCorreccionCerrado(h: Pick<Hallazgo, 'verificaciones'>): { inicio: ISODate; fin: ISODate } | null {
+  const primera = noEficacesVigentes(h)[0];
+  return primera ? { inicio: primera.fecha, fin: sumarDiasHabiles(primera.fecha, DIAS_HABILES_CORRECCION) } : null;
+}
+
+/** Estado derivado: nunca se elige a mano (RN, sección 5.2). Depende de la fecha por el plazo de corrección. */
 export function calcularEstado(
   h: Pick<Hallazgo, 'acciones' | 'verificaciones' | 'cierreSinAccion' | 'tipo'> & { historico?: boolean },
+  hoy: ISODate = hoyISO(),
 ): EstadoHallazgo {
   if (h.historico) return 'tratada'; // histórico importado: sin seguimiento, fuera de alertas
   if (h.tipo === 'OM' && h.cierreSinAccion) return 'tratada';
   const ult = ultimaVerificacion(h);
   if (ult?.resultado === 'eficaz') return 'tratada';
-  // Cierre del ciclo anual: la verificación NO EFICAZ cierra el seguimiento (se arrastra a la próxima auditoría del área)
-  if (ult?.resultado === 'no_eficaz') return h.acciones.length ? 'no_eficaz' : 'sin_tratamiento';
+  if (ult?.resultado === 'no_eficaz') {
+    // 1ª NO EFICAZ: plazo de corrección. Al vencer, o con una 2ª NO EFICAZ, se cierra: NC reincidente
+    const plazo = plazoCorreccion(h);
+    if (noEficacesVigentes(h).length === 1 && plazo && hoy <= plazo) return 'plazo_correccion';
+    return h.acciones.length ? 'no_eficaz' : 'sin_tratamiento';
+  }
   if (h.acciones.length === 0) return 'no_tratada';
   return 'en_seguimiento';
 }
@@ -26,18 +55,20 @@ export function calcularEstado(
 /** Estados que cierran el seguimiento (salen de alertas y de "abiertos"). */
 export const ESTADOS_CERRADOS: EstadoHallazgo[] = ['tratada', 'no_eficaz', 'sin_tratamiento'];
 export const estaCerrado = (h: Pick<Hallazgo, 'estado'>) => ESTADOS_CERRADOS.includes(h.estado);
-/** Cerrado sin eficacia: se verifica de nuevo en la próxima auditoría del área. */
+/** Cerrado sin eficacia = NC reincidente: se notifica al área y se levanta NC (10.2) en la próxima auditoría. */
 export const cerradoSinEficacia = (h: Pick<Hallazgo, 'estado'>) => h.estado === 'no_eficaz' || h.estado === 'sin_tratamiento';
 
 export type SemaforoPlazo = 'vencido' | 'proximo' | 'ok' | 'sin_fecha' | 'cerrado';
 
-type ConPlazo = Pick<Hallazgo, 'fechaLimite' | 'estado' | 'anulado'> & { tipo?: Hallazgo['tipo']; fechaDeteccion?: ISODate };
+type ConPlazo = Pick<Hallazgo, 'fechaLimite' | 'estado' | 'anulado'> & { tipo?: Hallazgo['tipo']; fechaDeteccion?: ISODate; verificaciones?: Verificacion[] };
 
 /**
  * Regla de seguimiento: el área tiene PLAZO_SEGUIMIENTO_DIAS (3 semanas) desde la auditoría
  * (fecha de detección) para dar cumplimiento a sus NC. Si la NC tiene fecha límite explícita, manda esa.
  */
 export function plazoEfectivo(h: ConPlazo): ISODate | null {
+  // En plazo de corrección manda ese plazo (también para OM)
+  if (h.estado === 'plazo_correccion' && h.verificaciones) return plazoCorreccion({ verificaciones: h.verificaciones });
   if (h.tipo === 'OM') return null;
   if (h.fechaLimite) return h.fechaLimite;
   return h.fechaDeteccion ? sumarDias(h.fechaDeteccion.slice(0, 10), PLAZO_SEGUIMIENTO_DIAS) : null;
@@ -45,7 +76,7 @@ export function plazoEfectivo(h: ConPlazo): ISODate | null {
 
 export function semaforoPlazo(h: ConPlazo): SemaforoPlazo {
   if (h.anulado || estaCerrado(h)) return 'cerrado';
-  if (h.tipo === 'OM') return 'sin_fecha'; // las OM no tienen plazo: las define el área
+  if (h.tipo === 'OM' && h.estado !== 'plazo_correccion') return 'sin_fecha'; // las OM no tienen plazo: las define el área
   const limite = plazoEfectivo(h);
   if (!limite) return 'sin_fecha';
   const d = diasHasta(limite);
@@ -114,10 +145,11 @@ export function validarAccion(a: Pick<Accion, 'descripcion' | 'responsable' | 'f
 /** RN-06: condiciones para verificar eficacia. */
 export function validarVerificacion(
   h: Pick<Hallazgo, 'acciones' | 'tipo'>,
-  v: { fecha: ISODate; analisis: string },
+  v: { fecha: ISODate; analisis: string; resultado?: 'eficaz' | 'no_eficaz' | null },
 ): string[] {
   const e: string[] = [];
-  if (h.acciones.length === 0) e.push('No hay acciones registradas para verificar.');
+  // Sin acciones solo cabe NO EFICAZ (cierre "sin tratamiento" al vencer el plazo de corrección)
+  if (h.acciones.length === 0 && v.resultado !== 'no_eficaz') e.push('El área no registró acciones: solo puedes marcar NO EFICAZ (quedará como sin tratamiento al vencer el plazo).');
   // Las acciones son compromiso del área: no se aprueban ni bloquean la verificación.
   const ultimaImpl = h.acciones
     .map((a) => a.fechaImplementacion)

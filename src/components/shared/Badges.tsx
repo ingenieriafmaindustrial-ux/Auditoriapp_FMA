@@ -16,7 +16,7 @@ export const NivelBadge = ({ nivel }: { nivel: Nivel }) => {
 
 export const EstadoHallazgoBadge = ({ estado, anulado }: { estado: EstadoHallazgo; anulado?: boolean }) => {
   if (anulado) return <Badge className="bg-zinc-200 text-zinc-600 line-through">Anulado</Badge>;
-  const c = { no_tratada: 'bg-red-50 text-red-700 ring-1 ring-red-200', en_seguimiento: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200', tratada: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200', no_eficaz: 'bg-red-100 text-red-700 ring-1 ring-red-300', sin_tratamiento: 'bg-zinc-200 text-zinc-700 ring-1 ring-zinc-300' }[estado];
+  const c = { no_tratada: 'bg-red-50 text-red-700 ring-1 ring-red-200', en_seguimiento: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200', plazo_correccion: 'bg-amber-100 text-amber-900 ring-1 ring-amber-300', tratada: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200', no_eficaz: 'bg-red-100 text-red-700 ring-1 ring-red-300', sin_tratamiento: 'bg-zinc-200 text-zinc-700 ring-1 ring-zinc-300' }[estado];
   return <Badge className={c}>{ESTADOS_HALLAZGO[estado]}</Badge>;
 };
 

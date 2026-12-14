@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Bell, Bug, CalendarClock, CalendarX, ClipboardCheck, DatabaseBackup, MessageSquareWarning } from 'lucide-react';
+import { AlertTriangle, Bell, Bug, CalendarClock, CalendarX, ClipboardCheck, DatabaseBackup, FileWarning, Hourglass, MessageSquareWarning } from 'lucide-react';
 import { usePendientes, type Pendiente } from '../../hooks/usePendientes';
 import { cn } from '../../lib/utils';
 
@@ -21,6 +21,8 @@ const icono = (t: Pendiente['tipo']) =>
   : t === 'atrasada' ? <CalendarX className="h-4 w-4 text-red-400" />
   : t === 'respaldo' ? <DatabaseBackup className="h-4 w-4 text-sky-400" />
   : t === 'soporte' ? <Bug className="h-4 w-4 text-red-400" />
+  : t === 'plazo' ? <Hourglass className="h-4 w-4 text-amber-400" />
+  : t === 'reincidente' ? <FileWarning className="h-4 w-4 text-red-400" />
   : <AlertTriangle className="h-4 w-4 text-red-400" />;
 
 /** Campana de recordatorios del encabezado: parpadea mientras haya pendientes nuevos no vistos. */

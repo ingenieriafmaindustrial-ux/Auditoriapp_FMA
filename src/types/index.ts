@@ -11,8 +11,11 @@ export type Norma = 'ISO 9001' | 'ISO 14001' | 'ISO 45001';
 export type TipoHallazgo = 'NC' | 'OM';
 export type Nivel = 'BAJA' | 'MEDIA' | 'ALTA';
 export type EstadoAuditoria = 'planificada' | 'en_ejecucion' | 'en_revision' | 'cerrada' | 'anulada';
-/** Cierre del ciclo (v1.3.0): EFICAZ → tratada; NO EFICAZ → no_eficaz (con acciones) o sin_tratamiento (el área nunca registró acciones). */
-export type EstadoHallazgo = 'no_tratada' | 'en_seguimiento' | 'tratada' | 'no_eficaz' | 'sin_tratamiento';
+/**
+ * Cierre del ciclo (v1.4.0): EFICAZ → tratada. NO EFICAZ → plazo_correccion (10 días hábiles para corregir);
+ * al vencer (o con una segunda verificación NO EFICAZ) → no_eficaz (con acciones) o sin_tratamiento (sin acciones): NC reincidente.
+ */
+export type EstadoHallazgo = 'no_tratada' | 'en_seguimiento' | 'plazo_correccion' | 'tratada' | 'no_eficaz' | 'sin_tratamiento';
 export type ResultadoChecklist = 'pendiente' | 'conforme' | 'NC' | 'OM' | 'no_aplica';
 export type MetodoCausa = '5porques' | 'ishikawa' | 'otro';
 export type ResultadoEficacia = 'eficaz' | 'no_eficaz';
@@ -268,6 +271,8 @@ export interface Hallazgo {
   actualizadoEn: ISODateTime;
   /** uid de quien hizo el último cambio (trabajo en equipo). */
   actualizadoPor?: string;
+  /** Descarga del aviso de NC reincidente (v1.4.0). */
+  avisoReincidencia?: { usuarioId: string; usuarioNombre: string; fecha: ISODateTime } | null;
   /** Hallazgo histórico importado sin seguimiento: queda como tratado y fuera de alertas hasta reactivarlo. */
   historico?: boolean;
   /** El tipo (NC/OM) se dedujo del informe porque no venía marcado; conviene revisarlo. */

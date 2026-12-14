@@ -371,3 +371,139 @@ export function construirDocumentoPlan(p: DatosPlanDoc, logo: Uint8Array | null)
     ],
   });
 }
+
+// ---------- Aviso de NC reincidente (v1.4.0) ----------
+/** Una NC reincidente dentro del aviso. */
+export interface NcReincidente {
+  codigo: string;
+  correlativo: number;
+  tipo: 'NC' | 'OM';
+  nivel: string;
+  requisitos: string[];
+  descripcion: string;
+  correccion: string;
+  causaRaiz: string;
+  acciones: { descripcion: string; responsable: string; fechaCompromiso: string; implementada: boolean; fechaImplementacion: string | null }[];
+  verificaciones: { fecha: string; resultado: 'eficaz' | 'no_eficaz'; analisis: string; auditor: string }[];
+  inicioPlazo: string;
+  finPlazo: string;
+  sinTratamiento: boolean;
+}
+
+/** Aviso para un área: una carta con todas sus NC reincidentes. */
+export interface AvisoArea {
+  area: string;
+  sucursal: string;
+  encargado: string;
+  hallazgos: NcReincidente[];
+}
+
+export interface DatosAvisos {
+  areas: AvisoArea[];
+  diasHabiles: number;
+  auditorLider: string;
+  emitidoPor: string;
+  fechaEmision: string;
+}
+
+function seccionArea(av: AvisoArea, d: DatosAvisos): (Paragraph | Table)[] {
+  const titulo = (t: string, nivel = 22) => new Paragraph({ spacing: { before: 240, after: 100 }, keepNext: true, children: [new TextRun({ text: t, bold: true, font: FONT, size: nivel })] });
+  const n = av.hallazgos.length;
+  const varias = n > 1;
+  const listado = av.hallazgos.map((h) => `${h.codigo} #${h.correlativo}`).join(', ');
+  const resumen = new Table({
+    width: { size: CONTENT, type: WidthType.DXA },
+    columnWidths: [1500, 3404, 2000, 1600],
+    rows: [
+      new TableRow({ tableHeader: true, children: [celda('Hallazgo', 1500, { header: true }), celda('Requisito(s)', 3404, { header: true }), celda('Plazo de corrección', 2000, { header: true }), celda('Resultado', 1600, { header: true })] }),
+      ...av.hallazgos.map((h) => new TableRow({ cantSplit: true, children: [
+        celda(`${h.codigo} #${h.correlativo}\n${h.tipo} · ${h.nivel}`, 1500),
+        celda(h.requisitos.join('\n') || '—', 3404),
+        celda(`${fecha(h.inicioPlazo)} al ${fecha(h.finPlazo)}`, 2000),
+        celda(h.sinTratamiento ? 'Sin tratamiento' : 'No eficaz', 1600),
+      ] })),
+    ],
+  });
+
+  const detalle = av.hallazgos.flatMap((h, i) => {
+    const acciones = h.acciones.length
+      ? tabla(
+          [{ titulo: 'Acción informada por el área', ancho: 3904 }, { titulo: 'Responsable', ancho: 1800 }, { titulo: 'Compromiso', ancho: 1300 }, { titulo: 'Situación', ancho: 1500 }],
+          h.acciones.map((a) => [a.descripcion, a.responsable, fecha(a.fechaCompromiso), a.implementada ? `Implementada ${fecha(a.fechaImplementacion)}` : 'No implementada']),
+        )
+      : new Paragraph({ children: [new TextRun({ text: 'El área no registró acciones correctivas.', italics: true, font: FONT })] });
+    const verifs = tabla(
+      [{ titulo: 'Fecha', ancho: 1200 }, { titulo: 'Resultado', ancho: 1300 }, { titulo: 'Análisis de eficacia', ancho: 4204 }, { titulo: 'Auditor', ancho: 1800 }],
+      h.verificaciones.map((v) => [fecha(v.fecha), v.resultado === 'eficaz' ? 'EFICAZ' : 'NO EFICAZ', v.analisis, v.auditor]),
+    );
+    return [
+      titulo(`${i + 2}. Hallazgo ${h.codigo} #${h.correlativo} · ${h.tipo === 'NC' ? 'No conformidad' : 'Oportunidad de mejora'}`),
+      new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: 'Descripción', bold: true, font: FONT })] }),
+      ...parrafos(h.descripcion),
+      new Paragraph({ spacing: { before: 120, after: 60 }, children: [new TextRun({ text: 'Tratamiento informado por el área', bold: true, font: FONT })] }),
+      ...parrafos(`Corrección: ${h.correccion || '—'}`),
+      ...parrafos(`Causa raíz: ${h.causaRaiz || '—'}`),
+      acciones,
+      new Paragraph({ spacing: { before: 120, after: 60 }, keepNext: true, children: [new TextRun({ text: 'Verificaciones de eficacia', bold: true, font: FONT })] }),
+      verifs,
+    ];
+  });
+
+  const conclusion = `Habiéndose verificado que las acciones del área no eliminaron la causa de ${varias ? `los ${n} hallazgos indicados` : 'el hallazgo indicado'}, se otorgó${varias ? ' a cada uno' : ''} un plazo de ${d.diasHabiles} días hábiles para corregir y dar solución. Vencido dicho plazo sin una verificación eficaz, ${varias ? 'los hallazgos se cierran' : 'el hallazgo se cierra'} como NO EFICAZ (o sin tratamiento, cuando el área no registró acciones) y se ${varias ? 'declaran' : 'declara'} NO CONFORMIDAD REINCIDENTE. En la próxima auditoría del área se levantará una No Conformidad contra la cláusula 10.2 (No conformidad y acción correctiva) de las normas aplicables, y se verificará nuevamente su tratamiento.`;
+  const firmaImg = imagenFirma(d.auditorLider, 48);
+
+  return [
+    new Paragraph({ spacing: { before: 240, after: 160 }, alignment: AlignmentType.RIGHT, children: [new TextRun({ text: `${av.sucursal || 'Santiago'}, ${fecha(d.fechaEmision)}`, font: FONT })] }),
+    new Paragraph({ spacing: { after: 160 }, children: [new TextRun({ text: `Señor(a) ${av.encargado || 'encargado(a) del área'}`, font: FONT })] }),
+    new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: `Área ${av.area} · ${av.sucursal}`, bold: true, font: FONT })] }),
+    new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: varias
+      ? `Por medio del presente se informa el cierre del seguimiento de ${n} hallazgos de auditoría interna del área ${av.area} (${listado}) y su condición de reincidentes.`
+      : `Por medio del presente se informa el cierre del seguimiento del hallazgo ${listado} de auditoría interna del área ${av.area} y su condición de reincidente.`, font: FONT })] }),
+    titulo('1. Resumen'),
+    resumen,
+    ...detalle,
+    titulo(`${n + 2}. Conclusión`),
+    ...parrafos(conclusion),
+    firmaImg ? new Paragraph({ spacing: { before: 360 }, alignment: AlignmentType.CENTER, keepNext: true, children: [firmaImg] }) : new Paragraph({ spacing: { before: 720 }, keepNext: true, children: [] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, children: [new TextRun({ text: '______________________________', font: FONT })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, children: [new TextRun({ text: d.auditorLider, bold: true, font: FONT })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, children: [new TextRun({ text: 'Auditor líder · Sistema de Gestión Integrado', font: FONT, size: 18 })] }),
+    new Paragraph({ spacing: { before: 200 }, alignment: AlignmentType.CENTER, children: [new TextRun({ text: `Emitido por ${d.emitidoPor} el ${fecha(d.fechaEmision)} desde FMA AuditoriAPP`, font: FONT, size: 16, color: '555555' })] }),
+  ];
+}
+
+/**
+ * Aviso de NC reincidente: una carta por área (cada una en su propia página) con todas sus NC
+ * cerradas sin eficacia tras el plazo de corrección.
+ */
+export function construirAvisoReincidencia(d: DatosAvisos, logo: Uint8Array | null): Document {
+  const header = new Header({
+    children: [
+      new Table({
+        width: { size: CONTENT, type: WidthType.DXA },
+        columnWidths: [1600, 4904, 2000],
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({ borders: bordes, width: { size: 1600, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: logo ? [new ImageRun({ type: 'png', data: logo, transformation: { width: 60, height: 60 } })] : [new TextRun({ text: 'FMA', bold: true, font: FONT })] })] }),
+              new TableCell({ borders: bordes, width: { size: 4904, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'AVISO DE NO CONFORMIDAD REINCIDENTE', bold: true, font: FONT, size: 26 })] })] }),
+              new TableCell({ borders: bordes, width: { size: 2000, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: `Emitido ${fecha(d.fechaEmision)}`, font: FONT, size: 18 })] })] }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+  const total = d.areas.reduce((a, x) => a + x.hallazgos.length, 0);
+  return new Document({
+    creator: 'FMA AuditoriAPP',
+    title: `Aviso de NC reincidente (${total})`,
+    styles: { default: { document: { run: { font: FONT, size: 20 } } } },
+    // Una sección por área: cada carta parte en una página nueva y se puede imprimir o enviar por separado
+    sections: d.areas.map((av) => ({
+      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, right: 1701, bottom: 1417, left: 1701, header: 708, footer: 708 } } },
+      headers: { default: header },
+      children: seccionArea(av, d),
+    })),
+  });
+}
