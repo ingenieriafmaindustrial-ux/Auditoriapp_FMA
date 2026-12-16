@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.4.5",
+    "fecha": "2026-12-16",
+    "cambios": [
+      "OM cerrada sin acción: botón «Reabrir para editar» en el paso 3.",
+      "Todo el equipo auditor puede cerrar o reabrir una OM sin acción."
+    ]
+  },
+  {
     "version": "1.4.4",
     "fecha": "2026-12-16",
     "cambios": [
