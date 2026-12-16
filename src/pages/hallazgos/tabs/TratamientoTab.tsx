@@ -145,9 +145,7 @@ export default function TratamientoTab({ h, editable, vista, onDirty }: { h: Hal
                       {editable && (
                         <>
                           <button aria-label="Editar" className="p-1.5 text-zinc-500 hover:text-zinc-900" onClick={() => { setErrores([]); setAccion({ ...ac }); }}><Pencil className="h-4 w-4" /></button>
-                          {!h.verificaciones.length && (
-                            <button aria-label="Eliminar" className="p-1.5 text-zinc-400 hover:text-red-600" onClick={() => confirm('¿Eliminar la acción?') && eliminarAccion(u, h.id, ac.id).catch((e) => notify(errorMensaje(e), 'error'))}><Trash2 className="h-4 w-4" /></button>
-                          )}
+                          <button aria-label="Eliminar" className="p-1.5 text-zinc-400 hover:text-red-600" onClick={() => confirm(h.verificaciones.length ? '¿Eliminar la acción? El hallazgo ya tiene verificaciones: el cambio queda registrado en el historial.' : '¿Eliminar la acción?') && eliminarAccion(u, h.id, ac.id).catch((e) => notify(errorMensaje(e), 'error'))}><Trash2 className="h-4 w-4" /></button>
                         </>
                       )}
                     </td>
@@ -196,7 +194,7 @@ export default function TratamientoTab({ h, editable, vista, onDirty }: { h: Hal
         titulo="Cerrar OM sin acción"
         variante="primary"
         confirmar="Cerrar OM"
-        descripcion="La OM quedará tratada sin implementar acciones. Justifica la decisión."
+        descripcion="La OM quedará cerrada SIN TRATAMIENTO (no cuenta como eficaz ni como tratada). Justifica la decisión del área."
         onClose={() => setCerrarOM(false)}
         onConfirm={async (m) => {
           try {

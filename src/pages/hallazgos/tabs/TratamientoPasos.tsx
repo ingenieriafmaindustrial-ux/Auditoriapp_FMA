@@ -96,13 +96,22 @@ export default function TratamientoPasos({ h, editable, corregible = editable }:
         </div>
       )}
 
-      {paso === 1 && <TratamientoTab h={h} editable={editable} vista="base" onDirty={onDirty} />}
-      {paso === 2 && <TratamientoTab h={h} editable={editable} vista="acciones" onDirty={onDirty} />}
+      {terminado && corregible && <p className="rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-600">Seguimiento cerrado: igual puedes corregir la corrección, la causa raíz, las acciones y las verificaciones. Cada cambio queda en el historial y el estado se recalcula.</p>}
+      {paso === 1 && <TratamientoTab h={h} editable={corregible} vista="base" onDirty={onDirty} />}
+      {paso === 2 && <TratamientoTab h={h} editable={corregible} vista="acciones" onDirty={onDirty} />}
       {paso === 3 && (
         <>
           {(terminado || recienTerminado) && (h.estado === 'tratada' || (recienTerminado && !cerradoSinEficacia(h)) ? (
             <div className="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-              <CheckCircle2 className="h-4 w-4 shrink-0" /> <span>Seguimiento cerrado: la verificación fue <b>EFICAZ</b> y el hallazgo quedó tratado.</span>
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{ultimaVerificacion(h)?.resultado === 'eficaz' || recienTerminado
+                ? <>Seguimiento cerrado: la verificación fue <b>EFICAZ</b> y el hallazgo quedó tratado.</>
+                : <>Hallazgo histórico importado: figura como tratado, sin verificación de eficacia registrada en la app.</>}</span>
+            </div>
+          ) : !nc && h.cierreSinAccion ? (
+            <div className="flex items-center gap-2 rounded-lg border border-zinc-300 bg-zinc-100 px-3 py-2 text-sm text-zinc-700">
+              <XCircle className="h-4 w-4 shrink-0" />
+              <span>OM cerrada <b>SIN TRATAMIENTO</b> por decisión del área (registrada por {h.cierreSinAccion.usuarioNombre}): {h.cierreSinAccion.motivo}. No cuenta como eficaz.</span>
             </div>
           ) : (
             <div className="flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
