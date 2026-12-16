@@ -36,6 +36,8 @@ export default function TratamientoTab({ h, editable, vista, onDirty }: { h: Hal
 
   const faltantes = advertenciasTratamiento({ ...h, correccion, analisisCausa: causa });
   const nc = h.tipo === 'NC';
+  // Todo el equipo auditor (con ficha de auditor) puede cerrar o reabrir una OM sin acción
+  const puedeOM = esGestor(u.rol) || !!u.auditorId;
 
   async function guardarBase() {
     setGuardando(true);
@@ -77,7 +79,7 @@ export default function TratamientoTab({ h, editable, vista, onDirty }: { h: Hal
       {verAcciones && h.tipo === 'OM' && h.cierreSinAccion && (
         <Alerta tipo="info">
           OM cerrada sin acción por {h.cierreSinAccion.usuarioNombre} ({fmtFechaHora(h.cierreSinAccion.fecha)}): {h.cierreSinAccion.motivo}
-          {editable && esGestor(u.rol) && (
+          {editable && puedeOM && (
             <Button size="sm" className="ml-2" onClick={() => reabrirOM(u, h.id).then(() => notify('OM reabierta')).catch((e) => notify(errorMensaje(e), 'error'))}>Reabrir</Button>
           )}
         </Alerta>
@@ -117,7 +119,7 @@ export default function TratamientoTab({ h, editable, vista, onDirty }: { h: Hal
         actions={
           editable && !(h.tipo === 'OM' && h.cierreSinAccion) && (
             <>
-              {h.tipo === 'OM' && !h.acciones.length && esGestor(u.rol) && <Button size="sm" onClick={() => setCerrarOM(true)}>Cerrar OM sin acción</Button>}
+              {h.tipo === 'OM' && !h.acciones.length && puedeOM && <Button size="sm" onClick={() => setCerrarOM(true)}>Cerrar OM sin acción</Button>}
               <Button size="sm" variant="primary" icon={<Plus className="h-3 w-3" />} disabled={dirty} onClick={() => { setErrores([]); setAccion(nuevaAccion()); }}>
                 Agregar acción
               </Button>

@@ -1,5 +1,9 @@
 import { useCallback, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Hourglass, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Hourglass, RotateCcw, XCircle } from 'lucide-react';
+import { reabrirOM } from '../../../services/hallazgos';
+import { useUsuario } from '../../../context/AuthContext';
+import { useToast } from '../../../context/ToastContext';
+import { errorMensaje } from '../../../lib/utils';
 import { Button } from '../../../components/ui';
 import { cn } from '../../../lib/utils';
 import TratamientoTab from './TratamientoTab';
@@ -17,6 +21,8 @@ type Paso = 1 | 2 | 3;
  * 1) corrección + causa raíz → guardar · 2) acciones correctivas → guardar · 3) verificación de eficacia → guardar y terminar.
  */
 export default function TratamientoPasos({ h, editable, corregible = editable }: { h: Hallazgo; editable: boolean; /** Corregir verificaciones ya registradas. */ corregible?: boolean }) {
+  const u = useUsuario();
+  const notify = useToast();
   const nc = h.tipo === 'NC';
   const baseOk = !!h.correccion.trim() && !!h.analisisCausa?.causaRaiz?.trim();
   const accionesOk = h.acciones.length > 0 || (!nc && !!h.cierreSinAccion);
@@ -96,7 +102,7 @@ export default function TratamientoPasos({ h, editable, corregible = editable }:
         </div>
       )}
 
-      {terminado && corregible && <p className="rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-600">Seguimiento cerrado: igual puedes corregir la corrección, la causa raíz, las acciones y las verificaciones. Cada cambio queda en el historial y el estado se recalcula.</p>}
+      {terminado && corregible && <p className="rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-600">Seguimiento cerrado: igual puedes corregirlo. Para editar, abre el paso 1 (corrección y causa raíz) o el paso 2 (acciones) en los botones de arriba; las verificaciones se editan con el lápiz del historial. Cada cambio queda en el historial y el estado se recalcula.</p>}
       {paso === 1 && <TratamientoTab h={h} editable={corregible} vista="base" onDirty={onDirty} />}
       {paso === 2 && <TratamientoTab h={h} editable={corregible} vista="acciones" onDirty={onDirty} />}
       {paso === 3 && (
@@ -111,7 +117,14 @@ export default function TratamientoPasos({ h, editable, corregible = editable }:
           ) : !nc && h.cierreSinAccion ? (
             <div className="flex items-center gap-2 rounded-lg border border-zinc-300 bg-zinc-100 px-3 py-2 text-sm text-zinc-700">
               <XCircle className="h-4 w-4 shrink-0" />
-              <span>OM cerrada <b>SIN TRATAMIENTO</b> por decisión del área (registrada por {h.cierreSinAccion.usuarioNombre}): {h.cierreSinAccion.motivo}. No cuenta como eficaz.</span>
+              <span>
+                OM cerrada <b>SIN TRATAMIENTO</b> por decisión del área (registrada por {h.cierreSinAccion.usuarioNombre}): {h.cierreSinAccion.motivo}. No cuenta como eficaz.
+                {corregible && (
+                  <span className="mt-2 block">
+                    <Button size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} onClick={() => reabrirOM(u, h.id).then(() => { notify('OM reabierta: ya puedes editarla'); setPaso(2); }).catch((e) => notify(errorMensaje(e), 'error'))}>Reabrir para editar</Button>
+                  </span>
+                )}
+              </span>
             </div>
           ) : (
             <div className="flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">

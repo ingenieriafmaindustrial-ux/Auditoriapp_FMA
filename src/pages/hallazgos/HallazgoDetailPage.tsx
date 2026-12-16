@@ -159,7 +159,7 @@ export default function HallazgoDetailPage() {
         </Seccion>
 
         <Seccion n={3} titulo={`Evidencias (${evidH.length})`} icon={<Camera className={ic} />}>
-          <EvidenciasPanel auditoria={a} evidencias={evidH} hallazgoId={h.id} editable={editSeg} />
+          <EvidenciasPanel auditoria={a} evidencias={evidH} hallazgoId={h.id} editable={seguimientoEditable(a.estado) && !h.anulado} />
         </Seccion>
 
         <details className="rounded-2xl border border-zinc-200 bg-surface p-4">
