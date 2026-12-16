@@ -39,7 +39,8 @@ export function calcularEstado(
   hoy: ISODate = hoyISO(),
 ): EstadoHallazgo {
   if (h.historico) return 'tratada'; // histórico importado: sin seguimiento, fuera de alertas
-  if (h.tipo === 'OM' && h.cierreSinAccion) return 'tratada';
+  // OM cerrada sin acción (decisión justificada del área): no hubo tratamiento, no cuenta como eficaz
+  if (h.tipo === 'OM' && h.cierreSinAccion) return 'sin_tratamiento';
   const ult = ultimaVerificacion(h);
   if (ult?.resultado === 'eficaz') return 'tratada';
   if (ult?.resultado === 'no_eficaz') {
