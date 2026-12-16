@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.4.4",
+    "fecha": "2026-12-16",
+    "cambios": [
+      "Una OM cerrada sin acción ya no se marca como tratada/eficaz: queda «Cerrada · sin tratamiento».",
+      "Solo una verificación EFICAZ deja un hallazgo como tratado."
+    ]
+  },
+  {
+    "version": "1.4.3",
+    "fecha": "2026-12-16",
+    "cambios": [
+      "El tratamiento de NC y OM se puede editar siempre, también con el seguimiento cerrado: corrección, causa raíz, acciones (incluido desmarcar «implementada») y verificaciones.",
+      "Las acciones se pueden eliminar aunque el hallazgo ya tenga verificaciones; todo queda en el historial.",
+      "Las evidencias se pueden agregar también con el seguimiento cerrado."
+    ]
+  },
+  {
     "version": "1.4.2",
     "fecha": "2026-12-14",
     "cambios": [

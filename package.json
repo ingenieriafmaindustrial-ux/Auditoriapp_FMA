@@ -1,7 +1,7 @@
 {
   "name": "fma-auditoriapp",
   "private": true,
-  "version": "1.4.2",
+  "version": "1.4.4",
   "type": "module",
   "engines": {
     "node": ">=20.19"
